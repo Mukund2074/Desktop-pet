@@ -1,62 +1,43 @@
 use tauri::{
-    menu::{Menu, MenuItem},
-    tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
-    Manager,
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::TrayIconBuilder,
+    AppHandle, Emitter, Manager, Wry,
 };
 
-pub fn create_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "Show Pet", true, None::<&str>)?;
-    let hide = MenuItem::with_id(app, "hide", "Hide Pet", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+use crate::desktop;
 
-    let menu = Menu::with_items(app, &[&show, &hide, &settings, &quit])?;
+/// The same menu for the menu bar icon and for a right click on the panda.
+fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
+    let line = || PredefinedMenuItem::separator(app);
+    Menu::with_items(app, &[
+        &item("come", "Call Panda")?, &item("bye", "Say Goodbye")?, &line()?,
+        &item("eat", "Give Bamboo")?, &item("climb", "Climb the Bamboo")?, &item("roll", "Roll Over")?, &item("sleep", "Time to Sleep")?, &item("lure", "Bamboo Cursor On/Off")?,
+        &line()?, &item("settings", "Settings…")?, &item("quit", "Quit")?,
+    ])
+}
 
-    let _tray = TrayIconBuilder::with_id("main-tray")
-        .tooltip("Desktop Pet — your cozy desktop cat")
-        .icon(app.default_window_icon().cloned().unwrap())
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id.as_ref() {
-            "show" => {
-                if let Some(w) = app.get_webview_window("pet") {
-                    let _ = w.show();
-                    let _ = w.set_focus();
-                }
-            }
-            "hide" => {
-                if let Some(w) = app.get_webview_window("pet") {
-                    let _ = w.hide();
-                }
-            }
-            "settings" => {
-                if let Some(w) = app.get_webview_window("settings") {
-                    let _ = w.show();
-                    let _ = w.set_focus();
-                }
-            }
-            "quit" => app.exit(0),
-            _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                ..
-            } = event
-            {
-                let app = tray.app_handle();
-                if let Some(w) = app.get_webview_window("pet") {
-                    let is_visible = w.is_visible().unwrap_or(false);
-                    if is_visible {
-                        let _ = w.hide();
-                    } else {
-                        let _ = w.show();
-                        let _ = w.set_focus();
-                    }
-                }
-            }
-        })
+fn act(app: &AppHandle, id: &str) {
+    match id {
+        "quit" => app.exit(0),
+        "settings" => if let Some(w) = app.get_webview_window("settings") { let _ = w.show(); let _ = w.set_focus(); },
+        "bye" => { let _ = app.emit_to("pet", "action", id); } // nothing to do when he is already gone
+        _ => desktop::call(app, id),
+    }
+}
+
+#[tauri::command]
+pub fn pet_menu(app: AppHandle) -> Result<(), String> {
+    let w = app.get_webview_window("pet").ok_or("no window")?;
+    w.popup_menu(&menu(&app).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
+    TrayIconBuilder::with_id("main-tray")
+        .tooltip("Panda")
+        .icon(app.default_window_icon().cloned().expect("app icon"))
+        .menu(&menu(app)?)
+        .on_menu_event(|app, e| act(app, e.id.as_ref()))
         .build(app)?;
-
     Ok(())
 }

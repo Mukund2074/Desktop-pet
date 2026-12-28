@@ -2,6 +2,16 @@
 
 All notable changes to Desktop Pet will be documented here.
 
+## [0.3.0] - 2026-12-28
+
+### Changed
+- The pixel cat is replaced by a baby panda (macOS).
+
+### Added
+- 2D and 3D looks, gravity and throwing, four holds, window and panel sitting, several screens
+- Movable bamboo, bamboo cursor, jetpack, dizzy and crying, scheduled visits, stroked fur
+- Web version and documentation
+
 ## [0.2.0] - 2026-09-14
 
 ### Added

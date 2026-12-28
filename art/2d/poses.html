@@ -1,0 +1,6 @@
+<!DOCTYPE html><meta charset="utf-8"><title>2D poses check</title><style>body{margin:0;background:#dfe8df;font:14px system-ui;display:grid;grid-template-columns:repeat(6,1fr)}div{text-align:center}canvas{width:100%}</style>
+<script type="module">
+import {loadParts,pose,POSES,BOX,paintBamboo,POLE_X} from '/web/draw.js';await loadParts();
+const list=[['stand',0],['walk',0],['walk',.2],['walk',.45],['walk',.7],['climb',0],['climb',.3],['climb',.6],['climb',.85],['slide',.2],['held',0],['eat',0],['sit',0],['sleep',0]];
+for(const [n,ph] of list){const d=document.createElement('div');d.innerHTML='<canvas width=660 height=800></canvas>'+n+' '+ph;document.body.append(d);const c=d.firstChild.getContext('2d');c.setTransform(2,0,0,2,BOX.x*2,BOX.y*2);pose(n,c,{t:ph*3+.4,ph,look:[0,0],pole:h=>{h.save();h.translate(POLE_X,60);paintBamboo(h,700);h.restore()}},{pet:0,lean:0,solid:[],top:[]})}
+document.title='ready'</script>

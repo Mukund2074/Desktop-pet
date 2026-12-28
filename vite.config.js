@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 
-export default defineConfig({
+// `vite build --mode web` makes the page to put online: the panda only, in a folder that works from any address.
+export default defineConfig(({ mode }) => ({
+  base: mode === "web" ? "./" : "/",
   clearScreen: false,
   server: {
     port: 1420,
@@ -11,12 +13,9 @@ export default defineConfig({
     target: "esnext",
     minify: !process.env.TAURI_DEBUG ? "esbuild" : false,
     sourcemap: !!process.env.TAURI_DEBUG,
-    outDir: "dist",
+    outDir: mode === "web" ? "dist-web" : "dist",
     rollupOptions: {
-      input: {
-        main: "index.html",
-        settings: "settings.html"
-      }
+      input: mode === "web" ? { main: "index.html", docs: "docs.html" } : { main: "index.html", settings: "settings.html" }
     }
   },
-});
+}));

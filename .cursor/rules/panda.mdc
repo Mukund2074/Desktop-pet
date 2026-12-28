@@ -1,0 +1,14 @@
+---
+description: Desktop Pet project rules
+alwaysApply: true
+---
+
+- One baby panda, macOS, Tauri 2 + plain JS modules + Vite. Use bun, not npm or pnpm.
+- Design and flow: docs/ARCHITECTURE.md.
+- Offline and private: no network or analytics; never read window titles or contents.
+- Physics and behaviour live in web/pet.js (no browser APIs) and are tested with `bun test web`.
+- web/host.js is the only place that differs between the app and the web page.
+- A new pose needs both 2D (web/draw.js) and 3D (art/rig_panda.py, art/pack_3d.py, web/draw3d.js).
+- Units: panda is 290 design units tall, feet at (0,0), faces left.
+- The legacy pixel-cat files (root Cargo.toml, src/, assets/, scripts/) are not used by the app.
+- When behaviour or settings change, update README.md, docs.html and CHANGELOG.md.

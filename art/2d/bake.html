@@ -1,0 +1,78 @@
+<!DOCTYPE html><meta charset="utf-8"><body><script>
+const S=2.2; let seed=7; const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+const L=(()=>{const v=[-.42,-.68,.6],m=Math.hypot(...v);return v.map(a=>a/m)})();
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t), cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)), sm=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
+// normal functions: return null outside, else [nx,ny,nz]
+const egg=(cx,cy,rx,rt,rb,k=0)=>(x,y)=>{const ry=y<cy?rt:rb,v=(y-cy)/ry,u=(x-cx)/(rx*(1+k*v)),r=u*u+v*v;return r>1?null:[u,v,Math.sqrt(1-r)]};
+const cap=(len,r0,r1)=>(x,y)=>{const t=cl(y/len),r=r0+(r1-r0)*t,dy=(y-t*len)/r,u=x/r,q=u*u+dy*dy;return q>1?null:[u,dy,Math.sqrt(1-q)]};
+function shade(n,dark,ao=1){const d=cl(n[0]*L[0]+n[1]*L[1]+n[2]*L[2]),k=cl(.25+.85*d)*ao,rim=Math.pow(1-n[2],3);
+ const w=mix([190,177,172],[255,252,247],sm(.05,.8,k)),b=mix([27,25,29],[84,79,86],cl(sm(.2,1.15,k)+rim*.22));return mix(w,b,dark)}
+
+const H=(i,j)=>{const v=Math.sin(i*127.1+j*311.7)*43758.5453;return v-Math.floor(v)};
+const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=sm(0,1,x-i),v=sm(0,1,y-j);return (H(i,j)*(1-u)+H(i+1,j)*u)*(1-v)+(H(i,j+1)*(1-u)+H(i+1,j+1)*u)*v-.5};
+
+// limb: smooth curve through joints [x,y,radius]; returns normal + direction along the limb
+function limb(J){const D=[],n=J.length-1,g=i=>J[cl(i,0,n)];for(let i=0;i<n;i++)for(let k=0;k<24;k++){const t=k/24,a=g(i-1),b=g(i),c=g(i+1),d=g(i+2);D.push([0,1,2].map(q=>.5*(2*b[q]+(c[q]-a[q])*t+(2*a[q]-5*b[q]+4*c[q]-d[q])*t*t+(3*b[q]-a[q]-3*c[q]+d[q])*t*t*t)))}D.push(J[n]);
+ const f=(x,y)=>{let m=9,h=0;for(let i=0;i<D.length;i++){const e=D[i],q=((x-e[0])**2+(y-e[1])**2)/(e[2]*e[2]);if(q<m){m=q;h=i}}if(m>1)return null;const e=D[h],p=D[Math.max(0,h-2)],q=D[Math.min(D.length-1,h+2)];return[(x-e[0])/e[2],(y-e[1])/e[2],Math.sqrt(1-m),Math.atan2(q[1]-p[1],q[0]-p[0]),h/D.length]};
+ f.box=[Math.min(...D.map(e=>e[0]-e[2]))-12,Math.min(...D.map(e=>e[1]-e[2]))-12,Math.max(...D.map(e=>e[0]+e[2]))+12,Math.max(...D.map(e=>e[1]+e[2]))+12];
+ const l=J[n],k=D[D.length-6];f.tip=[l[0],l[1],l[2],Math.atan2(l[1]-k[1],l[0]-k[0])];return f}
+function bake(box,norm,o){const [x0,y0,x1,y1]=box,c=document.createElement('canvas');c.width=Math.round((x1-x0)*S);c.height=Math.round((y1-y0)*S);
+ const g=c.getContext('2d'),nm=o.bump||((x,y,n)=>n),dk=o.dark||(()=>1),rad=o.rad||Math.min(x1-x0,y1-y0)*.36,W=c.width;
+ // smooth airbrushed undercoat whose edge fades out
+ const im=g.createImageData(W,c.height),D=im.data;
+ for(let j=0;j<c.height;j++)for(let i=0;i<W;i++){const x=x0+i/S,y=y0+j/S,n=norm(x,y);if(!n)continue;const e=1-Math.sqrt(1-n[2]*n[2]),q=(j*W+i)*4,p=shade(nm(x,y,n),dk(x,y));D[q]=p[0];D[q+1]=p[1];D[q+2]=p[2];D[q+3]=255*sm(0,1,e*rad/6.5)}
+ g.putImageData(im,0,0);g.scale(S,S);g.translate(-x0,-y0);
+ // fine tapered down, laid from the outside in
+ const pts=[],N=(x1-x0)*(y1-y0)*1.8;for(let i=0;i<N;i++){const x=x0+R()*(x1-x0),y=y0+R()*(y1-y0),n=norm(x,y);if(n)pts.push([x,y,n,n.length>3?n[4]*400+(1-n[2])*20:Math.hypot(x-o.o[0],y-o.o[1])])}
+ pts.sort((a,b)=>b[3]-a[3]);
+ for(const [x,y,n,d] of pts){const edge=1-n[2],near=n.length>3?1:sm(0,o.near||30,d+4),cl1=noise(x*.11,y*.07);
+  const a=(n.length>3?Math.atan2(Math.sin(n[3])+n[1]*.6*edge,Math.cos(n[3])+n[0]*.6*edge):Math.atan2((y-o.o[1])/(d||1)+(o.g??.35),(x-o.o[0])/(d||1)))+cl1*.7+(R()-.5)*.4;
+  const len=(o.len||8)*(.55+R()*.55)*near*(1-.6*sm(.4,.95,edge)),dark=cl(dk(x,y)),amp=dark>.5?13:9;
+  const v=cl1*amp+(R()-.5)*amp,p=shade(nm(x,y,n),dark).map(k=>cl(k+v,0,255)|0),w=.34+R()*.3,ca=Math.cos(a),sa=Math.sin(a),bend=(R()-.5)*len*.35;
+  const mx=x+ca*len*.55-sa*bend,my=y+sa*len*.55+ca*bend,tx=x+ca*len,ty=y+sa*len;
+  g.fillStyle=`rgba(${p},${.42-.24*sm(.5,1,edge)})`;g.beginPath();g.moveTo(x-sa*w,y+ca*w);g.quadraticCurveTo(mx-sa*w*.7,my+ca*w*.7,tx,ty);g.quadraticCurveTo(mx+sa*w*.7,my-ca*w*.7,x+sa*w,y-ca*w);g.fill()}
+ return{c,x0,y0,w:x1-x0,h:y1-y0}}
+const glow=(g,x,y,rx,ry,col,a,core=0)=>{g.save();g.translate(x,y);g.scale(rx,ry);const q=g.createRadialGradient(0,0,core,0,0,1);q.addColorStop(0,`rgba(${col},${a})`);q.addColorStop(.5,`rgba(${col},${a*.5})`);q.addColorStop(1,`rgba(${col},0)`);g.fillStyle=q;g.fillRect(-1,-1,2,2);g.restore()};
+const ell=(x,y,cx,cy,rx,ry,a)=>{const c=Math.cos(a),s=Math.sin(a),dx=x-cx,dy=y-cy;return Math.hypot((dx*c+dy*s)/rx,(-dx*s+dy*c)/ry)};
+
+const P={},bumps=(L)=>(x,y,n)=>{let r=n;for(const [cx,cy,rx,ry,w] of L){const u=(x-cx)/rx,v=(y-cy)/ry,e=u*u+v*v;if(e>=1)continue;const k=(1-e)*w,m=[u,v,Math.sqrt(1-e)];r=r.map((q,i)=>i<3?q*(1-k)+m[i]*k:q)}const h=Math.hypot(r[0],r[1],r[2]);return[r[0]/h,r[1]/h,r[2]/h]};
+P.head=bake([-122,-98,122,96],egg(0,0,103,82,76,.1),{o:[0,24],len:8,g:.1,near:46,
+ dark:(x,y)=>1-sm(.74,1.1,ell(Math.abs(x),y,43,17,24,30,-.7)+noise(x*.3,y*.3)*.08),bump:bumps([[0,37,30,20,.7],[-66,38,34,32,.45],[66,38,34,32,.45]])});
+P.ear=bake([-42,-42,42,42],egg(0,0,28,28,28),{o:[0,18],len:8,g:-.1,near:20,bump:(x,y,n)=>{const e=Math.hypot(x,y-4)/17;return e<1?[n[0]*(e*2-1),n[1]*(e*2-1),Math.max(.35,n[2]*e)]:n}});
+P.crown=bake([-24,-30,24,20],egg(0,0,12,18,14,.4),{o:[0,24],len:11,g:-.2,near:12,rad:12,bump:(x,y,n)=>[-.35,-.45+y*.012,.8],dark:()=>0});
+// solid shoulder band, joining both arms
+const yoke=(c,k)=>(x,y)=>1-sm(-5,6,y-c-x*x*k+noise(x*.16,y*.16)*5);
+P.body=bake([-88,-84,88,84],egg(0,0,68,68,64,.16),{o:[0,-90],len:9,g:.5,dark:yoke(-13,.006)});
+P.sit=bake([-108,-90,108,88],egg(0,0,80,74,66,.22),{o:[0,-95],len:9,g:.5,dark:yoke(-22,.005),bump:bumps([[0,22,62,46,.35]])});
+P.lie=bake([-125,-88,125,78],egg(0,0,106,70,56,.06),{o:[-90,-50],len:10,g:.3,dark:(x,y)=>1-sm(-38,-24,x+y*.25+noise(x*.16,y*.16)*7)});
+P.scruff=bake([-52,-60,52,34],limb([[0,14,36],[0,-8,24],[0,-26,13],[2,-38,8]]),{o:[0,0],len:9,rad:30,dark:()=>0});
+P.sole=bake([-42,-46,42,44],egg(0,0,29,32,30),{o:[0,0],len:7,g:0,near:22});
+{const g=P.sole.c.getContext('2d');const pad=(x,y,a,b)=>{const q=g.createRadialGradient(x-a*.3,y-b*.4,1,x,y,a*1.2);q.addColorStop(0,'#e6bdb9');q.addColorStop(1,'#b98888');for(let k=5;k>=0;k--){g.globalAlpha=k?.16:1;g.fillStyle=q;g.beginPath();g.ellipse(x,y,a+k*.5,b+k*.5,0,0,7);g.fill()}g.globalAlpha=1;glow(g,x-a*.25,y-b*.35,a*.6,b*.45,'255,240,236',.5)};
+ pad(0,9,14.5,11);[[-17,-6],[-7,-15],[7,-15],[17,-6]].forEach(p=>pad(p[0],p[1],5.2,5.8))}
+const mk=(J,toes)=>{const f=limb(J),p=bake(f.box,f,{o:[0,0],len:8,rad:22});if(toes){const g=p.c.getContext('2d'),[x,y,r,a]=f.tip;for(const o of[-.4,0,.4])for(let k=0;k<7;k++){const u=r*.9-k*1.6,v=o*r;glow(g,x+Math.cos(a)*u-Math.sin(a)*v,y+Math.sin(a)*u+Math.cos(a)*v,2.4,2.4,'8,6,9',.32)}}return p};
+// joints: shoulder, elbow, wrist, paw  /  hip, knee, ankle, foot
+P.armStand=mk([[0,0,25],[20,28,22],[10,52,20],[-14,62,20]],1);
+P.legStand=mk([[0,0,35],[5,26,30],[9,40,28]],1);
+P.armHang=mk([[0,0,24],[22,20,21],[30,46,19],[24,66,20]],1);
+P.legHang=mk([[0,0,34],[14,24,28],[10,48,24],[14,60,25]],1);
+P.upArm=mk([[0,0,26],[17,14,24],[24,28,22]]);
+P.foreArm=mk([[24,28,22],[4,22,20],[-24,0,20]],1);
+P.thigh=mk([[0,0,28],[30,-6,32],[50,8,28],[46,22,25]]);
+P.armLie=mk([[0,0,24],[-14,16,21],[-40,24,19],[-60,22,19]],1);
+P.legLie=mk([[8,-6,34],[14,8,31],[-4,20,20],[-34,21,18]],1);
+
+// ---- turned (three-quarter) view, facing left
+P.headT=bake([-122,-98,122,96],egg(0,0,101,82,76,.1),{o:[-32,24],len:8,g:.1,near:46,
+ dark:(x,y)=>1-sm(.74,1.1,Math.min(ell(x,y,-67,17,18,29,.62),ell(x,y,13,17,25,30,-.7))+noise(x*.3,y*.3)*.08),bump:bumps([[-32,37,30,20,.75],[40,40,36,32,.45],[-84,38,18,28,.4]])});
+P.bodyT=bake([-88,-84,88,84],egg(0,0,66,68,64,.15),{o:[-10,-90],len:9,g:.5,dark:(x,y)=>1-sm(-5,6,y+15-(x+8)*(x+8)*.0045+noise(x*.16,y*.16)*5),bump:bumps([[-16,18,48,44,.35]])});
+P.tail=bake([-24,-24,24,24],egg(0,0,15,14,14),{o:[-10,0],len:9,g:.1,near:10,rad:14,dark:()=>0});
+P.up=mk([[0,0,26],[1,19,25],[0,38,22]]);
+P.fore=mk([[0,0,22],[-1,18,20.5],[0,36,19.5],[0,46,19]],1);
+P.thighT=mk([[0,0,32],[0,15,30],[0,29,26]]);
+P.shin=mk([[0,0,26],[0,13,24],[0,25,22]]);
+P.footT=mk([[6,0,21],[-8,5,20],[-24,8,17]],1);
+P.pinch=mk([[0,0,34],[17,-30,21],[32,-56,12],[40,-76,7]]);
+
+const out={};for(const [k,p] of Object.entries(P))out[k]={x:p.x0,y:p.y0,w:p.w,h:p.h,d:p.c.toDataURL('image/webp',.93)};
+document.body.textContent='@@'+JSON.stringify(out)+'@@';
+</script>

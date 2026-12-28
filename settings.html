@@ -2,101 +2,53 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Desktop Pet — Settings</title>
+  <title>Panda Settings</title>
   <style>
-    *{margin:0;padding:0;box-sizing:border-box}
-    body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#1e293b;padding:20px}
-    h1{font-size:18px;margin-bottom:4px}
-    .subtitle{font-size:12px;color:#64748b;margin-bottom:16px}
-    section{background:white;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:14px}
-    section h3{font-size:13px;margin-bottom:10px;color:#334155}
-    label{display:flex;align-items:center;gap:8px;font-size:13px;margin:8px 0}
-    label span{flex:1}
-    input[type="range"]{flex:1}
-    select{flex:1;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px}
-    .pet-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-    .pet-grid label{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;cursor:pointer}
-    .pet-grid label:has(input:checked){background:#eef2ff;border-color:#6366f1}
-    .pet-grid input{accent-color:#6366f1}
-    .actions{display:flex;gap:8px;margin-top:10px}
-    .actions button{flex:1;padding:8px;border-radius:8px;border:1px solid #e2e8f0;background:white;font-weight:600;cursor:pointer}
-    .actions button.primary{background:#6366f1;color:white;border-color:#6366f1}
-    footer{font-size:11px;color:#94a3b8;text-align:center;margin-top:10px}
-    #countVal{font-weight:700;color:#6366f1}
+    :root { color-scheme: light dark; }
+    body { font: 13px system-ui; margin: 0; padding: 22px 24px; background: Canvas; color: CanvasText; }
+    h1 { font-size: 17px; margin: 0 0 14px; }
+    label, .row { display: grid; grid-template-columns: 130px 1fr 52px; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid color-mix(in srgb, CanvasText 12%, transparent); }
+    select { font: inherit; padding: 4px 6px; grid-column: 2 / 4; }
+    .pick { display: flex; gap: 18px; } .pick label { display: flex; gap: 6px; border: 0; min-height: 0; }
+    input { accent-color: #5f9a3a; } input[type=checkbox] { justify-self: start; width: 17px; height: 17px; } output { text-align: right; opacity: .7; }
+    #allow { margin: 8px 0; padding: 9px 11px; border-radius: 8px; opacity: 1; background: color-mix(in srgb, #e0a72c 22%, transparent); }
+    p { opacity: .65; line-height: 1.45; margin: 16px 0 0; }
   </style>
 </head>
 <body>
-  <h1>🐾 Desktop Pet — Settings</h1>
-  <p class="subtitle">Choose how many cutouts to show. Pets roam the whole desktop (multi-monitor). Right-click a pet → Settings.</p>
-
-  <section>
-    <h3>How many pets to show</h3>
-    <label><span>Count: <b id="countVal">5</b></span><input type="range" id="petCount" min="1" max="5" step="1" value="5" /></label>
-    <div class="pet-grid" id="petGrid">
-      <label><input type="checkbox" value="kitten" checked /> 🐱 Kitten (Mochi)</label>
-      <label><input type="checkbox" value="puppy" checked /> 🐶 Puppy (Biscuit)</label>
-      <label><input type="checkbox" value="bunny" checked /> 🐰 Bunny (Cotton)</label>
-      <label><input type="checkbox" value="hamster" checked /> 🐹 Hamster (Pip)</label>
-      <label><input type="checkbox" value="bear" checked /> 🐻 Bear (Snowball)</label>
-    </div>
-    <p style="font-size:11px;color:#64748b;margin-top:8px;">Uncheck to hide a species. Count slider auto-adjusts to checked total.</p>
-  </section>
-
-  <section>
-    <h3>Speed</h3>
-    <label><span>Roaming speed</span><input type="range" id="speed" min="0.5" max="2.5" step="0.1" value="1" /></label>
-  </section>
-
-  <div class="actions">
-    <button id="saveBtn" class="primary">Save &amp; Apply</button>
-    <button id="resetBtn">Reset positions</button>
-    <button id="quitBtn">Quit</button>
-  </div>
-  <footer>Local only — no network. Close window to hide.</footer>
+  <h1>Panda</h1>
+  <div class="row">Panda <span class="pick"><label><input type="radio" name="style" value="2d" />2D</label><label><input type="radio" name="style" value="3d" />3D</label></span></div>
+  <label>Size <input id="size" type="range" min="110" max="300" step="10" /><output></output></label>
+  <label>Walking speed <input id="speed" type="range" min="0.5" max="2" step="0.1" /><output></output></label>
+  <label>Show the bamboo <input id="bamboo" type="checkbox" /></label>
+  <label>Bamboo position <input id="bambooAt" type="range" min="0.08" max="0.92" step="0.02" /><output></output></label>
+  <label>Bamboo cursor <input id="lure" type="checkbox" /></label>
+  <label>Sit on panels inside apps <input id="panels" type="checkbox" /></label>
+  <p id="allow" hidden>To find panels like a terminal, a chat box or browser DevTools, macOS has to allow it: turn on <b>Desktop Pet</b> under Privacy &amp; Security &gt; Accessibility. It starts by itself after that.</p>
+  <label>He visits <select id="every"><option value="0">Always here</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="120">Every 2 hours</option><option value="240">Every 4 hours</option></select></label>
+  <label>He stays for <select id="stay"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
+  <label>Open at login <input id="login" type="checkbox" /></label>
+  <p>Hold him to pick him up, stroke him to pet him, right-click him for more. Drag the bamboo by its trunk to move it. With the bamboo cursor on, he follows your pointer. He never reads what is in your windows, only where they are.</p>
   <script type="module">
-    const isTauri = !!window.__TAURI_INTERNALS__;
-    let store, invoke, emit;
-    if (isTauri) {
-      const s = await import('@tauri-apps/plugin-store');
-      const c = await import('@tauri-apps/api/core');
-      const e = await import('@tauri-apps/api/event');
-      store = new s.LazyStore('settings.json');
-      invoke = c.invoke; emit = e.emit;
-    } else {
-      const P='desktop-pet:'; store={ get: async k=>{try{const v=localStorage.getItem(P+k);return v?JSON.parse(v):undefined;}catch{return undefined}}, set: async(k,v)=>{try{localStorage.setItem(P+k,JSON.stringify(v));}catch{}}, save: async()=>{}};
-      invoke=async()=>null; emit=async()=>{};
+    import { LazyStore } from '@tauri-apps/plugin-store';
+    import { emit, listen } from '@tauri-apps/api/event';
+    import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart';
+    const $ = q => document.querySelector(q), app = !!window.__TAURI_INTERNALS__, store = app && new LazyStore('settings.json');
+    const s = { size: 180, speed: 1, bamboo: true, bambooAt: .82, style: '2d', lure: false, panels: false, every: 60, stay: 5, ...(app && await store.get('panda')) };
+    const text = { size: v => v + ' px', speed: v => (+v).toFixed(1) + '×', bambooAt: v => Math.round(v * 100) + '%' };
+    const show = k => { const o = $('#' + k).nextElementSibling; if (o && text[k]) o.textContent = text[k]($('#' + k).value) };
+    for (const k of ['size', 'speed', 'bambooAt', 'bamboo', 'lure', 'panels', 'every', 'stay']) {
+      const e = $('#' + k), box = e.type === 'checkbox'; if (box) e.checked = s[k]; else { e.value = s[k]; show(k) }
+      e.addEventListener('input', async () => { s[k] = box ? e.checked : +e.value; if (!box) show(k); if (k === 'every' && s.every >= 0 && s.stay >= s.every && s.every) { s.stay = 15; $('#stay').value = 15 } if (app) { await emit('settings-updated', s); await store.set('panda', s); await store.save() } });
     }
-    const ALL=['kitten','puppy','bunny','hamster','bear'];
-    const els={ petCount: document.getElementById('petCount'), countVal: document.getElementById('countVal'), speed: document.getElementById('speed'), grid: document.getElementById('petGrid'), saveBtn: document.getElementById('saveBtn'), resetBtn: document.getElementById('resetBtn'), quitBtn: document.getElementById('quitBtn') };
-    function getChecked(){ return [...els.grid.querySelectorAll('input:checked')].map(i=>i.value); }
-    function syncCount(){ const c=getChecked().length||1; els.petCount.value=c; els.countVal.textContent=c; }
-    els.grid.addEventListener('change', syncCount);
-    els.petCount.addEventListener('input', ()=>{
-      const n=parseInt(els.petCount.value,10); els.countVal.textContent=n;
-      const boxes=[...els.grid.querySelectorAll('input')];
-      // check first N, uncheck rest
-      boxes.forEach((b,i)=> b.checked = i < n);
-    });
-    async function load(){
-      let petCount=5, selectedPets=ALL.slice(), speed=1;
-      try{ const v=await store.get('petCount'); if(v) petCount=v; const s=await store.get('selectedPets'); if(s&&s.length) selectedPets=s; const sp=await store.get('speed'); if(sp) speed=sp; const rs=await invoke('get_settings'); if(rs){ if(rs.pet_count) petCount=rs.pet_count; if(rs.selected_pets) selectedPets=rs.selected_pets; if(rs.speed) speed=rs.speed; } }catch{}
-      els.petCount.value=petCount; els.countVal.textContent=petCount; els.speed.value=speed;
-      [...els.grid.querySelectorAll('input')].forEach(b=> b.checked = selectedPets.includes(b.value));
-      // if count mismatches checked, align
-      const checked=getChecked(); if(checked.length!==petCount){ els.petCount.value=checked.length; els.countVal.textContent=checked.length; }
-    }
-    els.saveBtn.addEventListener('click', async()=>{
-      const selected=getChecked(); const petCount=selected.length||1; const speed=parseFloat(els.speed.value);
-      for(const [k,v] of Object.entries({petCount, selectedPets:selected, speed})) await store.set(k,v);
-      await store.save().catch(()=>{});
-      try{ await invoke('save_settings',{ settings:{ pet_count: petCount, selected_pets: selected, speed }});}catch{}
-      await emit('settings-updated',{ pet_count: petCount, selected_pets: selected, speed }).catch(()=>{});
-      els.saveBtn.textContent='Saved ✓'; setTimeout(()=> els.saveBtn.textContent='Save & Apply',1200);
-    });
-    els.resetBtn.addEventListener('click', async()=>{ try{ await invoke('reset_position'); }catch{} await emit('reset-position',{}).catch(()=>{}); });
-    els.quitBtn.addEventListener('click', async()=>{ try{ await invoke('quit_app'); }catch{} });
-    await load();
+    for (const e of document.querySelectorAll('[name=style]')) { e.checked = e.value === s.style; e.onchange = async () => { s.style = e.value; if (app) { await emit('settings-updated', s); await store.set('panda', s); await store.save() } } }
+    // panels need a permission: ask when it is switched on, and hide the note as soon as it is there
+    const { invoke } = app ? await import('@tauri-apps/api/core') : {}, allowed = async (ask = false) => { $('#allow').hidden = !$('#panels').checked || !app || await invoke('panels_allowed', { ask }) };
+    $('#panels').addEventListener('change', e => allowed(e.target.checked)); allowed(); if (app) setInterval(() => { if (!$('#allow').hidden) allowed() }, 1500);
+    const live = () => { $('#stay').disabled = $('#every').value === '0' }; live(); $('#every').addEventListener('input', live);
+    // moved the bamboo or used the menu while this window is open
+    if (app) await listen('settings-updated', ({ payload: p }) => { Object.assign(s, p); $('#bambooAt').value = s.bambooAt; show('bambooAt'); $('#lure').checked = s.lure });
+    if (app) { $('#login').checked = await isEnabled(); $('#login').onchange = async e => { try { await (e.target.checked ? enable() : disable()) } catch { e.target.checked = !e.target.checked } } }
   </script>
 </body>
 </html>
