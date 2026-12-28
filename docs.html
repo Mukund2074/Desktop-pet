@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="author" content="Mukund Hadiya" />
+  <meta name="description" content="Desktop Pet: a baby panda who lives on your Mac. Features, usage, design and about the creator." />
+  <title>Desktop Pet documentation</title>
+  <style>
+    :root { --bg: #f3f6f0; --card: #fff; --ink: #22302a; --soft: #5c6b63; --leaf: #3f7a2a; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #141a17; --card: #1e2621; --ink: #e8efe9; --soft: #a5b5ab; --leaf: #8fce6e; } }
+    html { scroll-behavior: smooth; } body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui; }
+    nav { position: sticky; top: 0; background: var(--card); box-shadow: 0 1px 6px #0002; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 10px; }
+    a { color: var(--leaf); } nav a { text-decoration: none; font-weight: 600; font-size: 14px; }
+    main { max-width: 760px; margin: 0 auto; padding: 0 16px 60px; }
+    header { text-align: center; padding: 28px 0 8px; } header img { width: 180px; max-width: 50%; } h1 { margin: 6px 0; line-height: 1.2; }
+    section { background: var(--card); border-radius: 16px; padding: 6px 22px 14px; margin-top: 18px; scroll-margin-top: 90px; }
+    h2 { color: var(--leaf); font-size: 20px; } p.lead, small { color: var(--soft); }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; } td, th { text-align: left; vertical-align: top; padding: 7px 6px; border-bottom: 1px solid #8883; }
+    pre { overflow-x: auto; background: #8882; padding: 12px; border-radius: 10px; font-size: 14px; }
+    .play { display: inline-block; background: var(--leaf); color: var(--bg); padding: 10px 20px; border-radius: 22px; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <nav><a href="#app">About the app</a><a href="#why">Why</a><a href="#use">Usage</a><a href="#install">Install</a><a href="#privacy">Privacy</a><a href="#design">Design</a><a href="#me">About me</a></nav>
+  <main>
+    <header>
+      <img src="./assets/panda-BNbuymZP.png" alt="The baby panda" />
+      <h1>Desktop Pet</h1>
+      <p class="lead">A baby panda who lives on your desktop. By Mukund Hadiya.</p>
+      <p><a class="play" href="./index.html">Play with him in your browser</a></p>
+    </header>
+
+    <section id="app"><h2>About the app</h2>
+      <p>Desktop Pet is a small macOS app. A panda walks across your screens, sits on your windows, climbs bamboo, eats, sleeps and reacts to you. It works offline.</p>
+      <ul>
+        <li>2D (drawn) or 3D (rendered in Blender) panda</li>
+        <li>Gravity, throwing, bouncing and dust</li>
+        <li>Soft fur that moves when you stroke him</li>
+        <li>Window tops, several screens, and optionally panels inside apps</li>
+        <li>Movable bamboo, a bamboo cursor, a jetpack, and visits on a schedule</li>
+      </ul>
+      <p><small>The browser version uses pretend windows. Your real desktop, the menu bar and panel sitting need the Mac app.</small></p>
+    </section>
+
+    <section id="why"><h2>Why I built it</h2>
+      <p>For two reasons. I wanted some cheerful company on the screen during long work days, and I wanted to learn Tauri, Rust, physics and 3D art by building something fun.</p>
+    </section>
+
+    <section id="use"><h2>How to use</h2>
+      <table>
+        <tr><th>Do this</th><th>What happens</th></tr>
+        <tr><td>Click and drag him</td><td>Pick him up. Let go to drop or throw him.</td></tr>
+        <tr><td>Move the mouse over him</td><td>Stroke him. He smiles, and hearts appear.</td></tr>
+        <tr><td>Right-click him or use the menu bar icon</td><td>Call, Say Goodbye, Give Bamboo, Climb, Roll Over, Sleep, Bamboo Cursor, Settings, Quit</td></tr>
+        <tr><td>Drag the bamboo's trunk</td><td>Move the bamboo. Drop him beside it and he climbs.</td></tr>
+        <tr><td>Turn on the bamboo cursor</td><td>He follows it. Hold it high for a jetpack. Shake it left and right and he gets dizzy.</td></tr>
+      </table>
+      <h3>How you hold him</h3>
+      <table>
+        <tr><td>Normally</td><td>Lifted under the arms</td></tr>
+        <tr><td>Caught while falling</td><td>Hanging on by one paw</td></tr>
+        <tr><td>Taken off the bamboo</td><td>Hugging a piece of it</td></tr>
+        <tr><td>Caught with the jetpack</td><td>Swinging from a bamboo bar</td></tr>
+      </table>
+      <h3>Settings</h3>
+      <p>2D or 3D, size, walking speed, bamboo on or off and its position, bamboo cursor, sit on panels inside apps, how often he visits and how long he stays, and open at login.</p>
+    </section>
+
+    <section id="install"><h2>Install</h2>
+      <p>You need macOS 10.15 or later, <a href="https://bun.sh">Bun</a>, <a href="https://rustup.rs">Rust</a> and Xcode Command Line Tools.</p>
+<pre>git clone https://github.com/Mukund2074/Desktop-pet.git
+cd Desktop-pet
+bun install
+bun run tauri build --bundles app</pre>
+      <p>The app is in <code>src-tauri/target/release/bundle/macos/</code>. It is not signed with an Apple developer certificate, so macOS may ask you to allow it under System Settings &gt; Privacy &amp; Security.</p>
+    </section>
+
+    <section id="privacy"><h2>Privacy</h2>
+      <ul>
+        <li>No accounts, analytics or network requests from the app. Settings stay on your Mac.</li>
+        <li>He reads where windows are, never titles or contents.</li>
+        <li>Sitting on panels is off by default and needs the macOS Accessibility permission. Only positions, sizes and technical names are used.</li>
+        <li>This web page only remembers your choices in your own browser.</li>
+      </ul>
+    </section>
+
+    <section id="design"><h2>Design and flow</h2>
+<pre>macOS (screens, windows, mouse)
+  -> Rust (desktop.rs, panels.rs)
+  -> main.js -> pet.js (physics and behaviour)
+  -> 2D drawing or 3D frames
+  -> one transparent window on top of everything</pre>
+      <p>He picks what to do next on his own: stand, sit, walk, eat, roll, climb or sleep. Your actions interrupt that: hold, throw, stroke or tease. More detail is in <a href="https://github.com/Mukund2074/Desktop-pet/blob/main/docs/ARCHITECTURE.md">the architecture notes</a>.</p>
+    </section>
+
+    <section id="me"><h2>About me</h2>
+      <p>I am <b>Mukund Hadiya</b>, the developer and creator of Desktop Pet, and its copyright holder.</p>
+      <ul>
+        <li>GitHub: <a href="https://github.com/Mukund2074">github.com/Mukund2074</a></li>
+        <li>Project: <a href="https://github.com/Mukund2074/Desktop-pet">github.com/Mukund2074/Desktop-pet</a></li>
+        <li>Portfolio: <a href="https://portfolio-mukund-hadiya.netlify.app/">portfolio-mukund-hadiya.netlify.app</a></li>
+        <li>LinkedIn: <a href="https://www.linkedin.com/in/mukund-hadiya-8a228b303">linkedin.com/in/mukund-hadiya-8a228b303</a></li>
+        <li>Email: <a href="mailto:hadiyamukund16@gmail.com">hadiyamukund16@gmail.com</a></li>
+      </ul>
+      <p><small>MIT License. Copyright &copy; 2026 Mukund Hadiya.</small></p>
+    </section>
+  </main>
+</body>
+</html>
