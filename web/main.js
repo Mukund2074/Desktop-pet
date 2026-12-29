@@ -93,7 +93,7 @@ function part() { if (!mate) return; smoke.bomb(mate.x - view.x, mate.y - view.y
 function friendStep(dt, t) {
   const wanted = opt.friend && !in3d(); if (!wanted) return part(); if (!mate) join();
   if (!mate.held && (mate.x < view.x || mate.x > view.x + view.w)) join();
-  mate.step(dt, mateWorld()); if (!pet.held && !mate.held) duo.step(dt, pet, mate, world);
+  mate.step(dt, mateWorld()); if (duo.wanted) gather(); if (!pet.held && !mate.held) duo.step(dt, pet, mate, world);
   for (const p of mate.puffs.splice(0)) smoke.dust(p.x - view.x, p.y - view.y, mate.s, p.power);
   const name = look(mate), c = mateLayer.getContext('2d'), m = mateEl.getContext('2d'), k = Math.max(.6, Math.min(2, mate.s * (devicePixelRatio || 1) * 1.25));
   for (const el of [mateLayer, mateEl]) if (el.width !== Math.round(BOX.w * k)) { el.width = Math.round(BOX.w * k); el.height = Math.round(BOX.h * k) }
@@ -102,6 +102,12 @@ function friendStep(dt, t) {
   set(m); if (mate.on && mate.mode !== 'roll') shadow(m, { sleep: 140, eat: 120, sit: 120 }[name] || 88); m.setTransform(1, 0, 0, 1, 0, 0); m.drawImage(mateLayer, 0, 0);
   if (name === 'sleep') { m.setTransform(k, 0, 0, k, BOX.x * k, BOX.y * k); zzz(m, mate.dir > 0 ? -48 : 48, -168, t) }
   mateEl.style.transform = `${matrix(mate)} translate(${-BOX.x}px,${-BOX.y}px)`; hear(mate, mateEars, 1.3);
+}
+// you asked for a wrestle: wake them up and bring the second one to wherever the first is
+function gather() {
+  if (!pet.on || !mate.on || mate.held) return;
+  if (mate.on.id !== pet.on.id) { const x = Math.max(pet.on.x0, Math.min(pet.on.x1, pet.x + (pet.x - pet.on.x0 > pet.on.x1 - pet.x ? -1 : 1) * 220 * pet.s)); Object.assign(mate, { x, y: pet.y, on: pet.on, vx: 0, vy: 0 }); mate.set('stand', 5); smoke.bomb(x - view.x, pet.y - view.y - 140 * mate.s, mate.s) }
+  for (const p of [pet, mate]) if (['sleep', 'eat', 'yawn', 'cry', 'dizzy'].includes(p.mode)) p.set('stand', 5); else p.dazed = false;
 }
 const onMate = (x, y) => { if (!mate) return false; const p = matrix(mate).inverse().transformPoint(new DOMPoint(x - view.x, y - view.y)); return (p.x / 100) ** 2 + ((p.y + 135) / 140) ** 2 < 1 };
 
@@ -154,6 +160,7 @@ function act(a) {
   if (!pet) return; if (a === 'come') return come(); if (a === 'bye') return goodbye();
   if (a === 'lure') { apply({ lure: !opt.lure }); host.save({ lure: opt.lure }); if (away) come(); return }
   if (a === 'ball') { if (away) come().then(() => ball(true)); else { ball(); kick() } return }
+  if (a === 'wrestle') { const o = { friend: true, lure: false, style: '2d' }; host.save(o); apply(o).then(async () => { if (away) await come(); if (mate) duo.stop(pet, mate); if (world.ball) world.ball.fun = 0; pet.ask('sit', world); duo.ask('wrestle'); kick() }); return }
   if (a === 'sound' || a === 'friend') { const o = { [a]: !opt[a] }; apply(o); host.save(o); return }
   if (away) { come(a); return } bye = false; pet.ask(a, world); kick();
 }

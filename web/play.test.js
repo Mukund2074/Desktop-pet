@@ -31,6 +31,10 @@ for (const what of ['share', 'wrestle', 'nap']) test(`two pandas meet to ${what}
   expect(run(30, dt => { a.step(dt, w); b.step(dt, w); duo.step(dt, a, b, w, duo.plan || a.mode === want ? null : what) }, () => a.mode === want && b.mode === want)).toBe(true);
   expect(Math.abs(a.x - b.x)).toBeLessThan(280 * a.s); expect(a.dir).toBe(-b.dir) });
 
+test('a wrestle you ask for starts without waiting', () => {
+  const w = W(), a = settled({ x: 300 }, w), b = settled({ x: 900 }, w), duo = new Duo(seeded()); a.set('stand', 99); b.set('stand', 99); duo.wait = 99; duo.ask('wrestle');
+  expect(run(20, dt => { a.step(dt, w); b.step(dt, w); duo.step(dt, a, b, w) }, () => a.mode === 'wrestle' && b.mode === 'wrestle')).toBe(true) });
+
 test('picking one up ends the meeting', () => {
   const w = W(), a = settled({ x: 300 }, w), b = settled({ x: 1200 }, w), duo = new Duo(seeded()); a.set('stand', 99); b.set('stand', 99);
   duo.step(.016, a, b, w, 'share'); expect(duo.plan).toBeTruthy(); a.grab(a.x, a.y - 100); duo.step(.016, a, b, w); expect(duo.plan).toBe(null); expect(b.meet).toBe(false) });

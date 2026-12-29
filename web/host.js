@@ -28,11 +28,11 @@ function browserHost() {
   let act = () => {}, apply = () => {}; const KEY = 'panda', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } };
   const settings = { every: 0, ...read(), ...Object.fromEntries(new URLSearchParams(location.search)) };
   const bar = document.createElement('nav'); bar.className = 'bar';
-  bar.innerHTML = [['style=2d', '2D'], ['style=3d', '3D'], ['eat', 'Feed'], ['climb', 'Climb'], ['roll', 'Roll'], ['sleep', 'Sleep'], ['lure', 'Bamboo cursor'], ['ball', 'Ball'], ['friend', 'Second panda'], ['sound', 'Sounds'], ['come', 'Call'], ['bye', 'Bye']].map(([a, n]) => `<button data-a="${a}">${n}</button>`).join('') + '<a href="./docs.html">About</a><small>Drag him to pick him up and throw. Stroke him with your mouse.</small>';
+  bar.innerHTML = [['style=2d', '2D'], ['style=3d', '3D'], ['eat', 'Feed'], ['climb', 'Climb'], ['roll', 'Roll'], ['sleep', 'Sleep'], ['lure', 'Bamboo cursor'], ['ball', 'Ball'], ['friend', 'Second panda'], ['wrestle', 'Wrestle'], ['sound', 'Sounds'], ['come', 'Call'], ['bye', 'Bye']].map(([a, n]) => `<button data-a="${a}">${n}</button>`).join('') + '<a href="./docs.html">About</a><small>Drag him to pick him up and throw. Stroke him with your mouse.</small>';
   document.body.append(bar);
   const mark = () => { for (const b of bar.querySelectorAll('button')) { const a = b.dataset.a; b.classList.toggle('on', a === 'style=' + (settings.style || '2d') || (a === 'lure' && (settings.lure === true || settings.lure === 'true')) || (a === 'friend' && String(settings.friend) === 'true') || (a === 'sound' && String(settings.sound) !== 'false')) } };
   const save = async o => { Object.assign(settings, o); try { localStorage.setItem(KEY, JSON.stringify({ ...read(), ...o })) } catch {} mark() };
-  bar.onclick = e => { const a = e.target.dataset.a; if (!a) return; if (a.startsWith('style=')) { const o = { style: a.slice(6) }; save(o); apply(o) } else act(a) }; mark();
+  bar.onclick = e => { const a = e.target.dataset.a; if (!a) return; if (a === 'wrestle') return act(a); if (a.startsWith('style=')) { const o = { style: a.slice(6) }; save(o); apply(o) } else act(a) }; mark();
   return { start: async () => send(), onWorld: async f => { world = f }, onCursor: async f => { cursor = f }, onAction: async f => { act = f }, onSettings: async f => { apply = f }, away: none, call: none, panels: none, settings: async () => ({ ...settings }), solid: async on => { document.body.style.pointerEvents = ''; document.querySelector('#stage').style.pointerEvents = on ? 'auto' : 'none' }, watch: none, place: async s => { off = s.x; for (const o of wins) o.e.hidden = off > 0 }, menu: none, save };
 }
 export const host = await (inApp ? appHost() : browserHost());

@@ -36,7 +36,11 @@ const free = p => p.on && !p.dazed && (p.mode === 'stand' || p.mode === 'sit' ||
 export class Duo {
   constructor(rnd = Math.random) { Object.assign(this, { rnd, wait: 8, plan: null }) }
   stop(a, b) { if (this.plan) { a.meet = b.meet = false; this.plan = null } this.wait = 20 + this.rnd() * 40 }
+  /** you want one now: it starts as soon as both are free */
+  ask(what) { this.wanted = what; this.patience = 20 }
   step(dt, a, b, world, what) {
+    if (this.wanted && (this.patience -= dt) <= 0) this.wanted = null;
+    what ||= this.wanted;
     const busy = world.lure || world.ball?.fun;
     if (!this.plan) {
       if (!what && ((this.wait -= dt) > 0 || busy)) return;
@@ -44,13 +48,13 @@ export class Duo {
       what ||= ['share', 'wrestle', 'nap'][Math.floor(this.rnd() * 3) % 3];
       const gap = GAP[what] * a.s, m = gap / 2 + 70 * a.s; if (a.on.x1 - a.on.x0 < 2 * m) return;
       const mid = clamp((a.x + b.x) / 2, a.on.x0 + m, a.on.x1 - m), side = a.x < b.x ? -1 : 1;
-      this.plan = { what, t: 0, to: [mid + side * gap / 2, mid - side * gap / 2], side };
+      this.plan = { what, t: 0, to: [mid + side * gap / 2, mid - side * gap / 2], side, asked: what === this.wanted }; this.wanted = null;
       [a, b].forEach((p, i) => { const to = this.plan.to[i]; p.set('walk'); p.goal = to; p.dir = to < p.x ? -1 : 1; p.meet = true });
       return;
     }
     const { to, side, what: kind } = this.plan; this.plan.t += dt;
     const there = [a, b].map((p, i) => Math.abs(p.x - to[i]) < 12 * a.s);
-    if (busy || this.plan.t > 20 || [a, b].some((p, i) => !p.meet || !p.on || (!there[i] && p.mode !== 'walk'))) return this.stop(a, b);
+    if ((busy && !this.plan.asked) || this.plan.t > 20 || [a, b].some((p, i) => !p.meet || !p.on || (!there[i] && p.mode !== 'walk'))) return this.stop(a, b);
     [a, b].forEach((p, i) => { if (there[i]) { if (p.mode === 'walk') p.set('stand', 30); p.plan = p.t + 5 } });
     if (!there[0] || !there[1]) return;
     a.dir = -side; b.dir = side;                                                          // facing each other

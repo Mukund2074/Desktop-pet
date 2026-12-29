@@ -12,7 +12,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let line = || PredefinedMenuItem::separator(app);
     Menu::with_items(app, &[
         &item("come", "Call Panda")?, &item("bye", "Say Goodbye")?, &line()?,
-        &item("eat", "Give Bamboo")?, &item("climb", "Climb the Bamboo")?, &item("roll", "Roll Over")?, &item("sleep", "Time to Sleep")?, &item("lure", "Bamboo Cursor On/Off")?, &item("ball", "Ball On/Off")?, &item("friend", "Second Panda On/Off")?, &item("sound", "Sounds On/Off")?,
+        &item("eat", "Give Bamboo")?, &item("climb", "Climb the Bamboo")?, &item("roll", "Roll Over")?, &item("sleep", "Time to Sleep")?, &item("lure", "Bamboo Cursor On/Off")?, &item("ball", "Ball On/Off")?, &item("friend", "Second Panda On/Off")?, &item("wrestle", "Wrestle")?, &item("sound", "Sounds On/Off")?,
         &line()?, &item("settings", "Settings…")?, &item("quit", "Quit")?,
     ])
 }
