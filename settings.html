@@ -44,6 +44,7 @@
     for (const e of document.querySelectorAll('[name=style]')) { e.checked = e.value === s.style; e.onchange = async () => { s.style = e.value; if (app) { await emit('settings-updated', s); await store.set('panda', s); await store.save() } } }
     // panels need a permission: ask when it is switched on, and hide the note as soon as it is there
     const { invoke } = app ? await import('@tauri-apps/api/core') : {}, allowed = async (ask = false) => { $('#allow').hidden = !$('#panels').checked || !app || await invoke('panels_allowed', { ask }) };
+    if (navigator.userAgent.includes('Windows')) $('#panels').parentElement.hidden = true; // only macOS can look inside apps
     $('#panels').addEventListener('change', e => allowed(e.target.checked)); allowed(); if (app) setInterval(() => { if (!$('#allow').hidden) allowed() }, 1500);
     const live = () => { $('#stay').disabled = $('#every').value === '0' }; live(); $('#every').addEventListener('input', live);
     // moved the bamboo or used the menu while this window is open

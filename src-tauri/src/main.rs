@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod desktop;
+#[cfg_attr(not(target_os = "macos"), path = "panels_none.rs")]
 mod panels;
 mod tray;
 

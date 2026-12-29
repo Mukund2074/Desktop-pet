@@ -202,7 +202,7 @@ mod tests {
     #[ignore]
     fn finds_panels_in_open_windows() {
         assert!(trusted(false), "needs the Accessibility permission");
-        let (state, all) = (Panels::default(), crate::desktop::windows());
+        let (state, all) = (Panels::default(), crate::desktop::native_windows());
         for w in all.iter().filter(|w| w.w > 600.0 && w.h > 400.0) { wake(&state, w, &app(w.pid)) }
         std::thread::sleep(Duration::from_secs(3));
         for w in all.iter().filter(|w| w.w > 600.0 && w.h > 400.0) {

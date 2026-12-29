@@ -1,21 +1,13 @@
-//! What the panda needs to know about the Mac: screens, open windows and the mouse.
+//! What the panda needs to know about the computer: screens, open windows and the mouse.
 //! All positions are screen points with (0, 0) at the top left of the main screen.
-use core_foundation::{
-    base::{CFType, TCFType},
-    dictionary::CFDictionary,
-    number::CFNumber,
-    string::CFString,
-};
-use core_graphics::{
-    event::CGEvent,
-    event_source::{CGEventSource, CGEventSourceStateID},
-    geometry::CGRect,
-    window::{copy_window_info, kCGNullWindowID, kCGWindowListExcludeDesktopElements, kCGWindowListOptionOnScreenOnly},
-};
 use crate::panels::{Panel, Panels};
 use serde::{Deserialize, Serialize};
 use std::{sync::Mutex, time::{Duration, Instant, SystemTime}};
-use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+
+#[cfg_attr(target_os = "macos", path = "os_mac.rs")]
+#[cfg_attr(windows, path = "os_windows.rs")]
+mod os;
 
 #[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct Rect { pub x: f64, pub y: f64, pub w: f64, pub h: f64 }
@@ -30,7 +22,7 @@ pub struct Win { pub id: i64, pub x: f64, pub y: f64, pub w: f64, pub h: f64, pu
 struct World { screens: Vec<Screen>, windows: Vec<Win> }
 
 #[derive(Clone, Copy, PartialEq, Serialize)]
-struct Cursor { x: f64, y: f64, down: bool }
+pub struct Cursor { pub x: f64, pub y: f64, pub down: bool }
 
 /// Where the panda is, and whether he needs quick updates (held, or standing on a window), and whether the bamboo cursor is on.
 #[derive(Default)]
@@ -40,42 +32,34 @@ pub struct Watch(pub Mutex<(Rect, bool, bool)>);
 #[derive(Default)]
 pub struct Back(Mutex<Option<SystemTime>>);
 
-#[link(name = "CoreGraphics", kind = "framework")]
-extern "C" { fn CGEventSourceButtonState(state: i32, button: u32) -> bool; }
-
 fn pet(app: &AppHandle) -> Option<WebviewWindow> { app.get_webview_window("pet") }
+
+/// How many of the system's own units make one point. macOS already reports points. Windows reports pixels, so the
+/// main screen's scaling is used for every screen, which keeps all positions in one consistent space.
+fn unit(win: &WebviewWindow) -> f64 {
+    if cfg!(windows) { win.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor()) } else { 1.0 }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+pub fn native_windows() -> Vec<Win> { os::windows() }
+
+pub fn windows(win: &WebviewWindow) -> Vec<Win> {
+    let k = unit(win);
+    let mut list = os::windows();
+    for w in &mut list { w.x /= k; w.y /= k; w.w /= k; w.h /= k }
+    list
+}
+
+fn cursor(k: f64) -> Option<Cursor> { os::cursor().map(|c| Cursor { x: c.x / k, y: c.y / k, ..c }) }
 
 fn screens(win: &WebviewWindow) -> Vec<Screen> {
     let mut list: Vec<Screen> = win.available_monitors().unwrap_or_default().iter().map(|m| {
-        let (k, a) = (m.scale_factor(), m.work_area());
+        let (k, a) = (if cfg!(windows) { unit(win) } else { m.scale_factor() }, m.work_area());
         let (x, y) = (m.position().x as f64 / k, m.position().y as f64 / k);
         Screen { x, y, w: m.size().width as f64 / k, h: m.size().height as f64 / k, floor: (a.position.y as f64 + a.size.height as f64) / k }
     }).collect();
     list.sort_by_key(|s| (s.x != 0.0 || s.y != 0.0, s.x as i64)); // main screen first
     list
-}
-
-/// Ordinary app windows, front to back. Only positions are read, never window titles or contents, so macOS asks for no permission.
-pub fn windows() -> Vec<Win> {
-    let me = std::process::id() as i64;
-    let Some(list) = copy_window_info(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID) else { return vec![] };
-    list.iter().filter_map(|item| {
-        let d: CFDictionary<CFString, CFType> = unsafe { CFDictionary::wrap_under_get_rule(*item as _) };
-        let get = |k: &'static str| d.find(CFString::from_static_string(k));
-        let num = |k| get(k).and_then(|v| v.downcast::<CFNumber>()).and_then(|n| n.to_f64());
-        let pid = num("kCGWindowOwnerPID")? as i64;
-        if num("kCGWindowLayer")? != 0.0 || pid == me || num("kCGWindowAlpha")? < 0.05 { return None }
-        let bounds = get("kCGWindowBounds")?;
-        let r = CGRect::from_dict_representation(&unsafe { CFDictionary::wrap_under_get_rule(bounds.as_CFTypeRef() as _) })?;
-        (r.size.width >= 60.0 && r.size.height >= 60.0).then(|| Win { id: num("kCGWindowNumber").unwrap_or(0.0) as i64, x: r.origin.x, y: r.origin.y, w: r.size.width, h: r.size.height,
-            panels: vec![], pid: pid as i32, owner: get("kCGWindowOwnerName").and_then(|v| v.downcast::<CFString>()).map(|s| s.to_string()).unwrap_or_default() })
-    }).collect()
-}
-
-fn cursor() -> Option<Cursor> {
-    let e = CGEvent::new(CGEventSource::new(CGEventSourceStateID::CombinedSessionState).ok()?).ok()?;
-    let p = e.location();
-    Some(Cursor { x: p.x, y: p.y, down: unsafe { CGEventSourceButtonState(0, 0) } })
 }
 
 /// Follows the desktop in the background: quickly near the panda, slowly otherwise.
@@ -95,14 +79,14 @@ fn follow(app: AppHandle) {
             std::thread::sleep(Duration::from_millis(500));
             continue;
         }
-        let now = cursor();
+        let now = cursor(unit(&win));
         let close = now.is_some_and(|c| c.x > near.x && c.x < near.x + near.w && c.y > near.y && c.y < near.y + near.h);
         if now != mouse { mouse = now; if let Some(c) = now { let _ = win.emit("cursor", c); } }
         let t = Instant::now();
         if t >= next_screens { next_screens = t + Duration::from_secs(2); list = screens(&win) }
         if t >= next {
             next = t + Duration::from_millis(if fast { 30 } else { 250 });
-            let mut w = World { screens: list.clone(), windows: windows() };
+            let mut w = World { screens: list.clone(), windows: windows(&win) };
             app.state::<Panels>().attach(&mut w.windows);
             if world.as_ref() != Some(&w) { let _ = win.emit("world", &w); world = Some(w) }
         }
@@ -132,7 +116,7 @@ pub fn desktop_ready(app: AppHandle) {
     let mut first = false;
     ONCE.call_once(|| first = true);
     if first { let a = app.clone(); std::thread::spawn(move || follow(a)); let a = app.clone(); std::thread::spawn(move || crate::panels::follow(a)); }
-    else if let Some(w) = pet(&app) { let _ = w.emit("world", World { screens: screens(&w), windows: windows() }); } // page was reloaded
+    else if let Some(w) = pet(&app) { let _ = w.emit("world", World { screens: screens(&w), windows: windows(&w) }); } // page was reloaded
 }
 
 #[tauri::command]
@@ -146,10 +130,29 @@ pub fn set_solid(app: AppHandle, on: bool) { if let Some(w) = pet(&app) { let _ 
 #[tauri::command]
 pub fn place_overlay(app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
     let win = pet(&app).ok_or("no window")?;
-    win.set_position(LogicalPosition::new(x, y)).map_err(|e| e.to_string())?;
-    win.set_size(LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
-    win.set_position(LogicalPosition::new(x, y)).map_err(|e| e.to_string())?;
+    cover(&win, x, y, w, h).map_err(|e| e.to_string())?;
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| { let _ = win.show(); });
     Ok(())
+}
+
+#[cfg(not(windows))]
+fn cover(win: &WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> tauri::Result<()> {
+    let at = tauri::LogicalPosition::new(x, y);
+    win.set_position(at)?;
+    win.set_size(tauri::LogicalSize::new(w, h))?;
+    win.set_position(at)
+}
+
+#[cfg(windows)]
+fn cover(win: &WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> tauri::Result<()> {
+    let k = unit(win);
+    let at = tauri::PhysicalPosition::new((x * k).round() as i32, (y * k).round() as i32);
+    win.set_position(at)?;
+    // one pixel short, so Windows does not treat the overlay as a full-screen app and silence notifications
+    win.set_size(tauri::PhysicalSize::new((w * k).round() as u32, (h * k).round() as u32 - 1))?;
+    win.set_position(at)?;
+    // a screen with different scaling is zoomed so that one unit in the page is still one point
+    let scale = win.current_monitor()?.map_or(k, |m| m.scale_factor());
+    win.set_zoom(k / scale)
 }

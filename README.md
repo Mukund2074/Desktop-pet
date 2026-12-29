@@ -1,8 +1,10 @@
 # Desktop Pet: a baby panda on your desktop 🐼
 
-**[▶ Play with him in your browser](https://mukund2074.github.io/Desktop-pet/)** · [Documentation](https://mukund2074.github.io/Desktop-pet/docs.html) · [Download for Mac](https://github.com/Mukund2074/Desktop-pet/releases/latest)
+**[▶ Play with him in your browser](https://mukund2074.github.io/Desktop-pet/)** · [Documentation](https://mukund2074.github.io/Desktop-pet/docs.html) · [Download for Mac or Windows](https://github.com/Mukund2074/Desktop-pet/releases/latest)
 
-A baby panda who lives on your Mac. He walks across your screens, sits on your windows, climbs bamboo, eats, sleeps, and can be picked up, thrown and petted. Offline and private.
+A baby panda who lives on your Mac or Windows PC. He walks across your screens, sits on your windows, climbs bamboo, eats, sleeps, and can be picked up, thrown and petted. Offline and private.
+
+Windows support is new and not yet tested on a real PC. Sitting on panels inside apps is Mac only.
 
 **Creator:** [Mukund Hadiya](https://github.com/Mukund2074) · [Repository](https://github.com/Mukund2074/Desktop-pet) · [Portfolio](https://portfolio-mukund-hadiya.netlify.app/) · [LinkedIn](https://www.linkedin.com/in/mukund-hadiya-8a228b303) · hadiyamukund16@gmail.com
 
