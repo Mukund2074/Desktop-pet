@@ -10,6 +10,8 @@ export const BUILD = {
 /** How you end up holding him depends on what he was doing: caught in the air, taken off the bamboo, or caught on the jetpack. */
 const HOLD = { fall: 'paw', climb: 'hug', slide: 'hug', jet: 'bar' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** the time of day changes his mood: sleepy at night, yawning in the morning */
+export const mood = h => h === undefined ? 'day' : h >= 22 || h < 6 ? 'night' : h < 10 ? 'morning' : 'day';
 
 /** Everything he can stand on: screen floors, and the parts of window tops (and of panels inside windows) that no other window covers. */
 export function surfaces(world) {
@@ -31,7 +33,7 @@ export class Pet {
     this.resize(size);
   }
   resize(size) { this.s = size / 290 }
-  set(mode, plan = 0) { this.mode = mode; this.t = 0; this.plan = plan; this.hurry = false; if (mode !== 'walk') this.goal = null; if (mode !== 'eat') this.nibble = false; if (mode !== 'eat' && mode !== 'jet') this.prize = false; if (mode !== 'climb' && mode !== 'slide') this.pole = null }
+  set(mode, plan = 0) { this.mode = mode; this.t = 0; this.plan = plan; this.hurry = false; if (mode !== 'walk') this.goal = null; if (mode !== 'walk' && mode !== 'stand') this.meet = false; if (mode !== 'eat') this.nibble = false; if (mode !== 'eat' && mode !== 'jet') this.prize = false; if (mode !== 'climb' && mode !== 'slide') this.pole = null }
   between(a, b) { return a + (b - a) * this.rnd() }
   /** dust where he hits the ground; drawn by the app */
   dust(x, y, power) { if (this.puffs.length < 8) this.puffs.push({ x, y, power }) }
@@ -67,7 +69,8 @@ export class Pet {
     if (what === 'walk') { const far = this.nextScreen(world); if (far && this.rnd() < .4) return this.visit(far); this.set('walk'); const a = this.on, m = 90 * this.s; const leave = a.id.startsWith('win') && this.rnd() < .25;
       this.goal = leave ? (this.rnd() < .5 ? a.x0 - 80 : a.x1 + 80) : clamp(this.x + (this.rnd() < .5 ? -1 : 1) * this.between(120, 700), a.x0 + m, a.x1 - m); this.dir = this.goal < this.x ? -1 : 1; return }
     if (what === 'roll') { const a = this.on, need = 2 * Math.PI * ROLL_R * this.s + 60, L = this.x - a.x0 > need, R = a.x1 - this.x > need; if (!L && !R) return this.set('sit', 3); this.dir = L && (!R || this.rnd() < .5) ? -1 : 1; this.set('roll'); this.rot = 0; this.vx = this.dir * 700 * this.s; return }
-    this.set(what, { eat: this.between(8, 16), sleep: this.between(45, 120), wave: 2.6, sit: this.between(4, 10), stand: this.between(2, 5) }[what]);
+    if (what === 'play') { if (world.ball) world.ball.fun = 3; return this.set('stand', .5) }
+    this.set(what, { yawn: 2.6, eat: this.between(8, 16), sleep: this.between(45, 120), wave: 2.6, sit: this.between(4, 10), stand: this.between(2, 5) }[what]);
   }
   /** the floor of a screen right beside this one, when he can simply walk over */
   nextScreen(world) {
@@ -85,7 +88,8 @@ export class Pet {
     const f = this.on && this.nextScreen(world), a = this.on, m = 90 * this.s;                 // do not stop between two screens
     if (f && !this.after && a.id.startsWith('floor') && (this.x > a.x1 - m || this.x < a.x0 + m)) { const r = this.x > (a.x0 + a.x1) / 2; this.set('walk'); this.goal = r ? a.x1 - this.between(150, 500) : a.x0 + this.between(150, 500); this.dir = r ? -1 : 1; return }
     if (this.after) { const a = this.after; this.after = null; return this.start(a, world) }
-    const w = { walk: 40, sit: 16, stand: 12, eat: 14, roll: 6, climb: world.bamboo && this.on && Math.abs(this.on.y - world.bamboo.y) < 4 ? 14 : 0, sleep: this.energy < .35 ? 40 : 2 };
+    const time = mood(world.hour);
+    const w = { yawn: time === 'morning' ? 16 : time === 'night' ? 9 : 0, play: world.ball && !world.ball.fun ? 10 : 0, walk: time === 'night' ? 18 : 40, sit: 16, stand: 12, eat: 14, roll: 6, climb: world.bamboo && this.on && Math.abs(this.on.y - world.bamboo.y) < 4 ? 14 : 0, sleep: this.energy < .35 || time === 'night' ? 45 : 2 };
     let k = this.rnd() * Object.values(w).reduce((a, b) => a + b); for (const n in w) if ((k -= w[n]) < 0) return this.start(n, world);
     this.start('stand', world);
   }
@@ -117,6 +121,18 @@ export class Pet {
     this.plan = this.t + 1; this.hop += dt;
     if (this.want < 7.4 && up > 330 * s && Math.abs(dx) < 120 * s && this.hop > 1.6) { this.hop = -this.rnd(); this.sv += 1; this.drop(0, -560) }
     return true;
+  }
+  /** A ball to play with: he runs after it and bats it away, until he has had enough. Returns true while it keeps him busy. */
+  fetch(dt, world) {
+    const b = world.ball, s = this.s; this.batted = Math.max(0, (this.batted || 0) - dt);
+    if (!b || !b.fun || b.held || world.lure || !this.on) { if (this.goal === 'ball') this.set('stand', 1); return false }
+    if (!(this.mode === 'stand' || this.mode === 'sit' || this.mode === 'walk') || this.dazed || this.meet || this.goal === 'bamboo' || this.batted) return false;
+    const dx = b.x - this.x, up = this.y - b.y, way = dx < 0 ? -1 : 1; if (up < -60 * s) return false;      // it is somewhere below him
+    if (Math.abs(dx) < 95 * s && up < 130 * s) { this.dir = way; this.batted = .9; this.happy = 1; b.fun--; b.vx = way * this.between(260, 620); b.vy = -this.between(520, 880); this.set('stand', .4); this.sv += 1.4; return true }
+    if (this.blocked && this.blocked !== way) this.blocked = 0;
+    if (Math.abs(dx) > 70 * s && !this.blocked) { if (this.goal !== 'ball') { this.set('walk'); this.goal = 'ball' } this.dir = way; return false }
+    if (this.mode !== 'stand') this.set('stand', 1);
+    this.plan = this.t + 1; return true;                                                  // too high: he watches it
   }
   /** the jetpack: warm up, fly to the bamboo, take it, come down gently. It has fuel for ten seconds. */
   rocket(dt, world, surf) {
@@ -160,16 +176,20 @@ export class Pet {
     this.sv += (-this.squash * 420 - this.sv * 17) * dt; this.squash = clamp(this.squash + this.sv * dt, -.14, .28);
     this.energy = clamp(this.energy + (this.mode === 'sleep' ? .012 : this.mode === 'climb' || this.mode === 'roll' ? -.006 : -.0015) * dt, 0, 1);
     if (this.mode === 'held') return this.hang(dt);
-    if (this.chase(dt, world)) return;
-    if (this.mode !== 'roll' && this.mode !== 'jet' && this.rot) { this.rot *= Math.exp(-9 * dt); if (Math.abs(this.rot) < .002) this.rot = 0 }
+    if (this.chase(dt, world) || this.fetch(dt, world)) return;
+    if (this.mode !== 'roll' && this.mode !== 'jet' && this.mode !== 'wrestle' && this.rot) { this.rot *= Math.exp(-9 * dt); if (Math.abs(this.rot) < .002) this.rot = 0 }
     switch (this.mode) {
       case 'fall': return this.fly(dt, world, surf);
       case 'jet': return this.rocket(dt, world, surf);
       case 'dizzy': if (this.t > this.plan) this.set('cry', 7); return;
+      case 'wrestle': {
+        this.rot = Math.sin(this.t * 8) * .3 * this.dir; if (Math.floor(this.t * 2.5) !== Math.floor((this.t - dt) * 2.5)) { this.sv += 1.3; this.dust(this.x + this.dir * 40 * s, this.y, .25) }
+        if (this.t > this.plan) { this.rot = 0; this.happy = 1; this.set('sit', 3) } return;
+      }
       case 'walk': {
         if (this.goal === 'bamboo') { const b = world.bamboo; if (!b) return this.set('stand', 1); const tx = b.x - this.dir * this.build.pole * s; if ((tx - this.x) * this.dir <= 1) return this.hug(b) }
-        else if (this.goal !== 'lure' && (this.goal - this.x) * this.dir <= 1) return this.set('stand', this.between(1, 3));
-        const v = 78 * s * this.speed * (this.goal === 'lure' ? 1.7 : this.hurry ? 1.6 : 1); this.ph = (this.ph + v * dt / (this.build.walk * s)) % 1; return this.move(this.dir * v * dt, world, surf);
+        else if (this.goal !== 'lure' && this.goal !== 'ball' && (this.goal - this.x) * this.dir <= 1) return this.set('stand', this.between(1, 3));
+        const v = 78 * s * this.speed * (this.goal === 'lure' || this.goal === 'ball' ? 1.7 : this.hurry ? 1.6 : 1); this.ph = (this.ph + v * dt / (this.build.walk * s)) % 1; return this.move(this.dir * v * dt, world, surf);
       }
       case 'roll': {
         const turn = 2 * Math.PI, left = turn - Math.abs(this.rot) % turn, v = Math.max(Math.abs(this.vx) - 420 * s * dt, 260 * s); this.vx = Math.sign(this.vx) * v;

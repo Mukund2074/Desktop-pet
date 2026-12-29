@@ -12,7 +12,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let line = || PredefinedMenuItem::separator(app);
     Menu::with_items(app, &[
         &item("come", "Call Panda")?, &item("bye", "Say Goodbye")?, &line()?,
-        &item("eat", "Give Bamboo")?, &item("climb", "Climb the Bamboo")?, &item("roll", "Roll Over")?, &item("sleep", "Time to Sleep")?, &item("lure", "Bamboo Cursor On/Off")?,
+        &item("eat", "Give Bamboo")?, &item("climb", "Climb the Bamboo")?, &item("roll", "Roll Over")?, &item("sleep", "Time to Sleep")?, &item("lure", "Bamboo Cursor On/Off")?, &item("ball", "Ball On/Off")?, &item("friend", "Second Panda On/Off")?, &item("sound", "Sounds On/Off")?,
         &line()?, &item("settings", "Settings…")?, &item("quit", "Quit")?,
     ])
 }
@@ -21,7 +21,7 @@ fn act(app: &AppHandle, id: &str) {
     match id {
         "quit" => app.exit(0),
         "settings" => if let Some(w) = app.get_webview_window("settings") { let _ = w.show(); let _ = w.set_focus(); },
-        "bye" => { let _ = app.emit_to("pet", "action", id); } // nothing to do when he is already gone
+        "bye" | "sound" => { let _ = app.emit_to("pet", "action", id); } // nothing to do when he is already gone
         _ => desktop::call(app, id),
     }
 }

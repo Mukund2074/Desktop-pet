@@ -18,6 +18,10 @@
 <body>
   <h1>Panda</h1>
   <div class="row">Panda <span class="pick"><label><input type="radio" name="style" value="2d" />2D</label><label><input type="radio" name="style" value="3d" />3D</label></span></div>
+  <label>Hat <select id="hat"><option value="auto">Seasonal</option><option value="none">None</option><option value="bow">Bow</option><option value="flower">Flower</option><option value="party">Party hat</option><option value="santa">Santa hat</option><option value="beanie">Beanie</option><option value="straw">Straw hat</option></select></label>
+  <label>Scarf <select id="scarf"><option value="auto">Seasonal</option><option value="none">None</option><option value="red">Red</option><option value="blue">Blue</option><option value="green">Green</option></select></label>
+  <label>Second panda <input id="friend" type="checkbox" /></label>
+  <label>Sounds <input id="sound" type="checkbox" /></label>
   <label>Size <input id="size" type="range" min="110" max="300" step="10" /><output></output></label>
   <label>Walking speed <input id="speed" type="range" min="0.5" max="2" step="0.1" /><output></output></label>
   <label>Show the bamboo <input id="bamboo" type="checkbox" /></label>
@@ -28,27 +32,26 @@
   <label>He visits <select id="every"><option value="0">Always here</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="120">Every 2 hours</option><option value="240">Every 4 hours</option></select></label>
   <label>He stays for <select id="stay"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
   <label>Open at login <input id="login" type="checkbox" /></label>
-  <p>Hold him to pick him up, stroke him to pet him, right-click him for more. Drag the bamboo by its trunk to move it. With the bamboo cursor on, he follows your pointer. He never reads what is in your windows, only where they are.</p>
+  <p>Hats, scarves and the second panda are 2D only for now. Hold him to pick him up, stroke him to pet him, right-click him for more. Drag the bamboo by its trunk to move it. With the bamboo cursor on, he follows your pointer. He never reads what is in your windows, only where they are.</p>
   <script type="module">
     import { LazyStore } from '@tauri-apps/plugin-store';
     import { emit, listen } from '@tauri-apps/api/event';
     import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart';
     const $ = q => document.querySelector(q), app = !!window.__TAURI_INTERNALS__, store = app && new LazyStore('settings.json');
-    const s = { size: 180, speed: 1, bamboo: true, bambooAt: .82, style: '2d', lure: false, panels: false, every: 60, stay: 5, ...(app && await store.get('panda')) };
+    const s = { size: 180, speed: 1, bamboo: true, bambooAt: .82, style: '2d', lure: false, panels: false, every: 60, stay: 5, sound: true, friend: false, hat: 'auto', scarf: 'auto', ...(app && await store.get('panda')) };
     const text = { size: v => v + ' px', speed: v => (+v).toFixed(1) + '×', bambooAt: v => Math.round(v * 100) + '%' };
     const show = k => { const o = $('#' + k).nextElementSibling; if (o && text[k]) o.textContent = text[k]($('#' + k).value) };
-    for (const k of ['size', 'speed', 'bambooAt', 'bamboo', 'lure', 'panels', 'every', 'stay']) {
+    for (const k of ['size', 'speed', 'bambooAt', 'bamboo', 'lure', 'panels', 'every', 'stay', 'hat', 'scarf', 'friend', 'sound']) {
       const e = $('#' + k), box = e.type === 'checkbox'; if (box) e.checked = s[k]; else { e.value = s[k]; show(k) }
-      e.addEventListener('input', async () => { s[k] = box ? e.checked : +e.value; if (!box) show(k); if (k === 'every' && s.every >= 0 && s.stay >= s.every && s.every) { s.stay = 15; $('#stay').value = 15 } if (app) { await emit('settings-updated', s); await store.set('panda', s); await store.save() } });
+      e.addEventListener('input', async () => { s[k] = box ? e.checked : k === 'hat' || k === 'scarf' ? e.value : +e.value; if (!box) show(k); if (k === 'every' && s.every >= 0 && s.stay >= s.every && s.every) { s.stay = 15; $('#stay').value = 15 } if (app) { await emit('settings-updated', s); await store.set('panda', s); await store.save() } });
     }
     for (const e of document.querySelectorAll('[name=style]')) { e.checked = e.value === s.style; e.onchange = async () => { s.style = e.value; if (app) { await emit('settings-updated', s); await store.set('panda', s); await store.save() } } }
     // panels need a permission: ask when it is switched on, and hide the note as soon as it is there
     const { invoke } = app ? await import('@tauri-apps/api/core') : {}, allowed = async (ask = false) => { $('#allow').hidden = !$('#panels').checked || !app || await invoke('panels_allowed', { ask }) };
-    if (navigator.userAgent.includes('Windows')) $('#panels').parentElement.hidden = true; // only macOS can look inside apps
     $('#panels').addEventListener('change', e => allowed(e.target.checked)); allowed(); if (app) setInterval(() => { if (!$('#allow').hidden) allowed() }, 1500);
     const live = () => { $('#stay').disabled = $('#every').value === '0' }; live(); $('#every').addEventListener('input', live);
     // moved the bamboo or used the menu while this window is open
-    if (app) await listen('settings-updated', ({ payload: p }) => { Object.assign(s, p); $('#bambooAt').value = s.bambooAt; show('bambooAt'); $('#lure').checked = s.lure });
+    if (app) await listen('settings-updated', ({ payload: p }) => { Object.assign(s, p); $('#bambooAt').value = s.bambooAt; show('bambooAt'); $('#lure').checked = s.lure; $('#friend').checked = s.friend; $('#sound').checked = s.sound });
     if (app) { $('#login').checked = await isEnabled(); $('#login').onchange = async e => { try { await (e.target.checked ? enable() : disable()) } catch { e.target.checked = !e.target.checked } } }
   </script>
 </body>

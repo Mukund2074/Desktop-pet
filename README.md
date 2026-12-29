@@ -4,7 +4,7 @@
 
 A baby panda who lives on your Mac or Windows PC. He walks across your screens, sits on your windows, climbs bamboo, eats, sleeps, and can be picked up, thrown and petted. Offline and private.
 
-Windows support is new and not yet tested on a real PC. Sitting on panels inside apps is Mac only.
+Windows support is new and not yet tested on a real PC. Sitting on panels inside apps is new on Windows.
 
 **Creator:** [Mukund Hadiya](https://github.com/Mukund2074) · [Repository](https://github.com/Mukund2074/Desktop-pet) · [Portfolio](https://portfolio-mukund-hadiya.netlify.app/) · [LinkedIn](https://www.linkedin.com/in/mukund-hadiya-8a228b303) · hadiyamukund16@gmail.com
 
