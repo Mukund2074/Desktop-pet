@@ -12,6 +12,7 @@ export class Ball {
   /** stays on the given screen. Returns how hard it hit the ground, 0 when it did not. */
   step(dt, world, screen) {
     dt = Math.min(dt, .1); const surf = surfaces(world); let hard = 0;
+    if (!screen) { const all = world.screens, x = Math.min(...all.map(s => s.x)), here = all.find(s => this.x >= s.x && this.x < s.x + s.w) || all[0]; screen = { x, w: Math.max(...all.map(s => s.x + s.w)) - x, floor: here.floor } }      // free to cross screens
     for (let n = Math.ceil(dt * 120), h = dt / n; n--;) hard = Math.max(hard, this.tick(h, surf, screen));
     return hard;
   }
@@ -35,17 +36,29 @@ const free = p => p.on && !p.dazed && (p.mode === 'stand' || p.mode === 'sit' ||
 /** Now and then the two walk up to each other and share bamboo, wrestle or nap side by side. */
 export class Duo {
   constructor(rnd = Math.random) { Object.assign(this, { rnd, wait: 8, plan: null }) }
-  stop(a, b) { if (this.plan) { a.meet = b.meet = false; this.plan = null } this.wait = 20 + this.rnd() * 40 }
+  stop(a, b) { this.fight = null; if (this.plan) { a.meet = b.meet = false; this.plan = null } this.wait = 20 + this.rnd() * 40 }
   /** you want one now: it starts as soon as both are free */
   ask(what) { this.wanted = what; this.patience = 20 }
+  /** four seconds of tumbling over each other; then one of them is in tears */
+  brawl(dt, a, b) {
+    const f = this.fight, two = [a, b];
+    if (two.some(p => p.mode !== 'wrestle' || !p.on) || a.on.id !== b.on.id) { this.fight = null; for (const p of two) if (p.mode === 'wrestle') { p.rot = 0; p.set('stand', 1) } return }
+    f.t += dt; const s = a.s, on = a.on, at = x => clamp(x, on.x0, on.x1);
+    if (f.t < 4) return two.forEach((p, i) => { const way = i ? -f.side : f.side; p.x = at(f.mid + way * Math.cos(f.t * 5) * 80 * s); p.dir = p.x < f.mid ? 1 : -1; p.lift = Math.max(0, Math.sin(f.t * 9 + i * Math.PI)) * 60 * s; p.rot = Math.sin(f.t * 11 + i * 2) * .55 });
+    const i = this.rnd() < .5 ? 0 : 1, loser = two[i], winner = two[1 - i], way = i ? -f.side : f.side;
+    loser.x = at(f.mid + way * 120 * s); winner.x = at(f.mid - way * 120 * s); loser.dir = -way; winner.dir = way;
+    for (const p of two) { p.rot = 0; p.sv += 2; p.dust(p.x, p.y, .8) }
+    loser.set('cry', 12); loser.comforted = false; winner.set('sit', 12); this.crier = loser; this.fight = null;
+  }
   step(dt, a, b, world, what) {
+    if (this.fight) return this.brawl(dt, a, b);
     if (this.wanted && (this.patience -= dt) <= 0) this.wanted = null;
     what ||= this.wanted;
     const busy = world.lure || world.ball?.fun;
     if (!this.plan) {
       if (!what && ((this.wait -= dt) > 0 || busy)) return;
       if (!free(a) || !free(b) || a.on.id !== b.on.id) return;
-      what ||= ['share', 'wrestle', 'nap'][Math.floor(this.rnd() * 3) % 3];
+      const kinds = world.calm ? ['share', 'nap'] : ['share', 'wrestle', 'nap']; what ||= kinds[Math.floor(this.rnd() * kinds.length) % kinds.length];
       const gap = GAP[what] * a.s, m = gap / 2 + 70 * a.s; if (a.on.x1 - a.on.x0 < 2 * m) return;
       const mid = clamp((a.x + b.x) / 2, a.on.x0 + m, a.on.x1 - m), side = a.x < b.x ? -1 : 1;
       this.plan = { what, t: 0, to: [mid + side * gap / 2, mid - side * gap / 2], side, asked: what === this.wanted }; this.wanted = null;
@@ -58,7 +71,7 @@ export class Duo {
     [a, b].forEach((p, i) => { if (there[i]) { if (p.mode === 'walk') p.set('stand', 30); p.plan = p.t + 5 } });
     if (!there[0] || !there[1]) return;
     a.dir = -side; b.dir = side;                                                          // facing each other
-    if (kind === 'share') { a.set('eat', 9); b.set('eat', 9) } else if (kind === 'wrestle') { a.set('wrestle', 5); b.set('wrestle', 5) } else { a.set('sleep', 40); b.set('sleep', 40) }
+    if (kind === 'share') { a.set('eat', 9); b.set('eat', 9) } else if (kind === 'wrestle') { a.set('wrestle', 6); b.set('wrestle', 6); this.fight = { t: 0, mid: (a.x + b.x) / 2, side } } else { a.set('sleep', 40); b.set('sleep', 40) }
     a.meet = b.meet = false; this.plan = null; this.wait = 30 + this.rnd() * 60;
   }
 }

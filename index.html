@@ -11,11 +11,16 @@
     #stage { position: fixed; inset: 0; overflow: hidden; }
     #stage canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
     #panda, #before, #fx, #friend { width: 330px; height: 400px; transform-origin: 0 0; will-change: transform; }
-    #stage.gone > #panda, #stage.gone > #before, #stage.gone > #fx, #stage.gone > #bamboo, #stage.gone > #lure, #stage.gone > #friend, #stage.gone > #ball { visibility: hidden; }
+    #stage.gone > #panda, #stage.gone > #before, #stage.gone > #fx, #stage.gone > #bamboo, #stage.gone > #lure, #stage.gone > #friend, #stage.gone > #ball, #stage.gone > #scuffle, #stage.gone > #pat { visibility: hidden; }
     #say { position: absolute; left: 0; top: 0; padding: 9px 15px; border-radius: 18px; background: #fff; color: #2b2a2e; font: 700 15px ui-rounded, "SF Pro Rounded", system-ui; white-space: nowrap; opacity: 0; transition: opacity .18s; pointer-events: none; filter: drop-shadow(0 3px 7px #0004); }
     #say.on { opacity: 1; }
+    #pat { position: absolute; left: 0; top: 0; padding: 9px 15px; border-radius: 18px; background: #fff; color: #2b2a2e; font: 700 15px ui-rounded, "SF Pro Rounded", system-ui; white-space: nowrap; pointer-events: none; filter: drop-shadow(0 3px 7px #0004); }
+    #pat[hidden], #pat i[hidden] { display: none; }
+    #pat i { display: inline-block; margin-left: 7px; font-style: normal; animation: pat .5s ease-in-out infinite alternate; }
+    @keyframes pat { from { transform: translateX(-4px) rotate(-18deg) } to { transform: translateX(6px) rotate(18deg) } }
     #say::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 16px; height: 16px; margin-left: -8px; background: #fff; border-radius: 0 0 5px 0; transform: rotate(45deg); }
     #stage canvas[hidden] { display: none; }
+    .bar[hidden] { display: none; }
     /* a pretend desktop, only when opened in a normal browser */
     .pretend { background: linear-gradient(#bcd7e4, #e6eee2); font: 13px system-ui; touch-action: none; }
     .bar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
@@ -30,7 +35,7 @@
   </style>
 </head>
 <body>
-  <div id="stage"><canvas id="bamboo" hidden></canvas><canvas id="friend" hidden></canvas><canvas id="before"></canvas><canvas id="panda"></canvas><canvas id="fx"></canvas><canvas id="lure" hidden></canvas><canvas id="ball" hidden></canvas><div id="say"></div></div>
+  <div id="stage"><canvas id="bamboo" hidden></canvas><canvas id="friend" hidden></canvas><canvas id="before"></canvas><canvas id="panda"></canvas><canvas id="fx"></canvas><canvas id="lure" hidden></canvas><canvas id="ball" hidden></canvas><canvas id="scuffle" hidden></canvas><div id="pat" hidden><span></span><i>👋</i></div><div id="say"></div></div>
   <script type="module" src="/web/main.js"></script>
 </body>
 </html>

@@ -15,7 +15,7 @@ fn main() {
         .manage(desktop::Back::default())
         .manage(panels::Panels::default())
         .invoke_handler(tauri::generate_handler![
-            desktop::desktop_ready, desktop::watch, desktop::set_solid, desktop::place_overlay, desktop::go_away, desktop::call_panda, tray::pet_menu, panels::sit_on_panels, panels::panels_allowed,
+            desktop::desktop_ready, desktop::watch, desktop::set_solid, desktop::overlays, desktop::do_action, desktop::go_away, desktop::call_panda, tray::pet_menu, panels::sit_on_panels, panels::panels_allowed,
         ])
         .setup(|app| {
             #[cfg(target_os = "macos")]

@@ -40,3 +40,15 @@ export function paintBall(g, r, turn) {
   g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); g.rotate(turn); ['#ef5350', '#fffaf2', '#4a90e2', '#fffaf2', '#ffc93c', '#fffaf2'].forEach((c, i) => path(g, c, () => { g.moveTo(0, 0); g.arc(0, 0, r, i * Math.PI / 3, (i + 1) * Math.PI / 3) })); path(g, '#fffaf2', () => g.arc(0, 0, r * .22, 0, 7)); g.rotate(-turn);
   const q = g.createRadialGradient(-r * .35, -r * .4, r * .1, 0, 0, r * 1.1); q.addColorStop(0, 'rgba(255,255,255,.55)'); q.addColorStop(.45, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(40,20,30,.38)'); path(g, q, () => g.arc(0, 0, r, 0, 7)); g.restore();
 }
+
+/** the cartoon dust cloud around two pandas who are fighting; (0,0) is the ground between them */
+export function paintScuffle(g, t, strength) {
+  g.save(); g.globalAlpha = strength;
+  const cloud = (x, y, r, a) => { const q = g.createRadialGradient(x - r * .25, y - r * .3, r * .15, x, y, r); q.addColorStop(0, `rgba(250,240,222,${a})`); q.addColorStop(.7, `rgba(219,197,163,${a * .9})`); q.addColorStop(1, 'rgba(196,170,134,0)'); path(g, q, () => g.arc(x, y, r, 0, 7)) };
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + t * 5, x = Math.cos(a) * (175 + 25 * Math.sin(t * 9 + i)), y = -48 + Math.sin(a) * 46; cloud(x, y, 44 + 16 * Math.sin(t * 7 + i * 2), .95) }
+  for (let i = 0; i < 5; i++) cloud(-100 + i * 50, -20 + 8 * Math.sin(t * 13 + i), 48, .9);
+  const beat = Math.floor(t * 5), rnd = n => { const v = Math.sin(beat * 91.7 + n * 47.3) * 43758.5; return v - Math.floor(v) };
+  for (let i = 0; i < 4; i++) { g.save(); g.translate((rnd(i) - .5) * 420, -30 - rnd(i + 9) * 260); g.rotate(rnd(i + 4) * 2); path(g, i % 2 ? '#ffd257' : '#fff', () => { for (let k = 0; k < 10; k++) { const r = k % 2 ? 7 : 19, b = k * Math.PI / 5; g.lineTo(Math.cos(b) * r, Math.sin(b) * r) } }); g.strokeStyle = '#d9992a'; g.lineWidth = 2; g.stroke(); g.restore() }
+  g.translate((rnd(20) - .5) * 260, -250 - rnd(21) * 40); g.rotate((rnd(22) - .5) * .5); g.font = '900 44px ui-rounded, "SF Pro Rounded", system-ui'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#fff'; const word = ['POW!', 'BONK!', 'OOF!', 'BAM!'][beat % 4]; g.strokeText(word, 0, 0); g.fillStyle = '#e8534c'; g.fillText(word, 0, 0);
+  g.restore();
+}

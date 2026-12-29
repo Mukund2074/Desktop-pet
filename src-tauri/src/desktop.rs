@@ -94,20 +94,28 @@ fn follow(app: AppHandle) {
     }
 }
 
-/// Shows the overlay and tells the panda what is wanted from him.
+/// The overlays: "pet" covers the main screen and runs the panda, "pet1", "pet2"... only draw him on the others.
+fn overlays_of(app: &AppHandle) -> Vec<WebviewWindow> { app.webview_windows().into_iter().filter(|(label, _)| label.starts_with("pet")).map(|(_, w)| w).collect() }
+
+/// Shows the overlays and tells the panda what is wanted from him.
 pub fn call(app: &AppHandle, what: &str) {
     *app.state::<Back>().0.lock().unwrap() = None;
-    if let Some(w) = pet(app) { let _ = w.show(); let _ = w.emit("action", what); }
+    for w in overlays_of(app) { let _ = w.show(); }
+    if let Some(w) = pet(app) { let _ = w.emit("action", what); }
 }
 
 #[tauri::command]
 pub fn call_panda(app: AppHandle) { call(&app, "come") }
 
-/// He has left: hide the overlay, and wake it up again after `seconds` (never, if there are none).
+/// A button in the settings window.
+#[tauri::command]
+pub fn do_action(app: AppHandle, what: String) { call(&app, &what) }
+
+/// He has left: hide the overlays, and wake him up again after `seconds` (never, if there are none).
 #[tauri::command]
 pub fn go_away(app: AppHandle, seconds: Option<f64>) {
     *app.state::<Back>().0.lock().unwrap() = seconds.map(|s| SystemTime::now() + Duration::from_secs_f64(s.clamp(1.0, 1e6)));
-    if let Some(w) = pet(&app) { let _ = w.hide(); }
+    for w in overlays_of(&app) { let _ = w.hide(); }
 }
 
 #[tauri::command]
@@ -122,18 +130,39 @@ pub fn desktop_ready(app: AppHandle) {
 #[tauri::command]
 pub fn watch(state: State<Watch>, rect: Rect, fast: bool, lure: bool) { *state.0.lock().unwrap() = (rect, fast, lure) }
 
-/// The mouse goes through the overlay unless it is on the panda himself.
+/// The mouse goes through an overlay unless it is on the panda himself.
 #[tauri::command]
-pub fn set_solid(app: AppHandle, on: bool) { if let Some(w) = pet(&app) { let _ = w.set_ignore_cursor_events(!on); } }
+pub fn set_solid(window: WebviewWindow, on: bool) { let _ = window.set_ignore_cursor_events(!on); }
 
-/// Covers one screen at a time: macOS does not draw a window across two screens.
+/// One overlay for every screen, because macOS does not draw a window across two screens. The main screen comes first.
+/// Async, as Windows deadlocks when a window is created from a synchronous command.
 #[tauri::command]
-pub fn place_overlay(app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
-    let win = pet(&app).ok_or("no window")?;
-    cover(&win, x, y, w, h).map_err(|e| e.to_string())?;
+pub async fn overlays(app: AppHandle, screens: Vec<Rect>) -> Result<(), String> {
+    let label = |i: usize| if i == 0 { "pet".to_string() } else { format!("pet{i}") };
+    for (name, w) in app.webview_windows() {
+        if name.starts_with("pet") && !(0..screens.len()).any(|i| label(i) == name) { let _ = w.destroy(); }
+    }
+    let shown = pet(&app).and_then(|w| w.is_visible().ok()).unwrap_or(false);
+    for (i, r) in screens.iter().enumerate() {
+        let win = match app.get_webview_window(&label(i)) {
+            Some(w) => w,
+            None => overlay(&app, &label(i), i).map_err(|e| e.to_string())?,
+        };
+        cover(&win, r.x, r.y, r.w, r.h).map_err(|e| e.to_string())?;
+        if i > 0 && shown { let _ = win.show(); }
+    }
     static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| { let _ = win.show(); });
+    ONCE.call_once(|| for w in overlays_of(&app) { let _ = w.show(); });
     Ok(())
+}
+
+fn overlay(app: &AppHandle, label: &str, screen: usize) -> tauri::Result<WebviewWindow> {
+    let w = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(format!("index.html?screen={screen}").into()))
+        .title("Panda").transparent(true).decorations(false).shadow(false).resizable(false).always_on_top(true)
+        .visible(false).skip_taskbar(true).focused(false).focusable(false).accept_first_mouse(true).build()?;
+    w.set_ignore_cursor_events(true)?;
+    w.set_visible_on_all_workspaces(true)?;
+    Ok(w)
 }
 
 #[cfg(not(windows))]

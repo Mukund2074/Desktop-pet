@@ -33,7 +33,7 @@ export class Pet {
     this.resize(size);
   }
   resize(size) { this.s = size / 290 }
-  set(mode, plan = 0) { this.mode = mode; this.t = 0; this.plan = plan; this.hurry = false; if (mode !== 'walk') this.goal = null; if (mode !== 'walk' && mode !== 'stand') this.meet = false; if (mode !== 'eat') this.nibble = false; if (mode !== 'eat' && mode !== 'jet') this.prize = false; if (mode !== 'climb' && mode !== 'slide') this.pole = null }
+  set(mode, plan = 0) { this.mode = mode; this.t = 0; this.lift = 0; this.plan = plan; this.hurry = false; if (mode !== 'walk' && mode !== 'sneak') this.goal = null; if (mode !== 'walk' && mode !== 'stand') this.meet = false; if (mode !== 'eat') this.nibble = false; if (mode !== 'eat' && mode !== 'jet') this.prize = false; if (mode !== 'climb' && mode !== 'slide') this.pole = null; if (mode !== 'jet') this.dest = null; if (mode !== 'sneak') this.creeping = false }
   between(a, b) { return a + (b - a) * this.rnd() }
   /** dust where he hits the ground; drawn by the app */
   dust(x, y, power) { if (this.puffs.length < 8) this.puffs.push({ x, y, power }) }
@@ -53,12 +53,13 @@ export class Pet {
     const h = this.held; if (!h) return; this.held = null;
     this.vx = clamp(h.vx, -2200, 2200); this.vy = clamp(h.vy, -1500, 1800); this.set('fall'); this.fallFrom = this.y;
     const b = world.bamboo, floor = b && b.y;
-    if (b && Math.abs(this.x - b.x) < 120 * this.s && Math.hypot(this.vx, this.vy) < 900 && floor - this.y > 50 && this.y - (floor - b.h) > 200 * this.s) this.hug(b);
+    if (b && !world.calm && Math.abs(this.x - b.x) < 120 * this.s && Math.hypot(this.vx, this.vy) < 900 && floor - this.y > 50 && this.y - (floor - b.h) > 200 * this.s) this.hug(b);
   }
   poke() { if (this.mode === 'sleep') { this.energy = Math.max(this.energy, .5); this.set('sit', 3) } else if (this.on) { this.sv += 1.6; if (this.mode === 'walk') this.set('stand', 2) } }
   /** asked for from the menu: eat, sleep, climb, roll, walk, sit */
   ask(what, world) {
     if (this.held) return;
+    if (world.calm && (what === 'climb' || what === 'roll' || what === 'fly')) return;
     if (this.mode === 'climb' || this.mode === 'slide') { if (what !== 'climb') { this.after = what; this.set2('slide') } return }
     if (!this.on) { this.after = what; return }
     this.start(what, world);
@@ -69,6 +70,7 @@ export class Pet {
     if (what === 'walk') { const far = this.nextScreen(world); if (far && this.rnd() < .4) return this.visit(far); this.set('walk'); const a = this.on, m = 90 * this.s; const leave = a.id.startsWith('win') && this.rnd() < .25;
       this.goal = leave ? (this.rnd() < .5 ? a.x0 - 80 : a.x1 + 80) : clamp(this.x + (this.rnd() < .5 ? -1 : 1) * this.between(120, 700), a.x0 + m, a.x1 - m); this.dir = this.goal < this.x ? -1 : 1; return }
     if (what === 'roll') { const a = this.on, need = 2 * Math.PI * ROLL_R * this.s + 60, L = this.x - a.x0 > need, R = a.x1 - this.x > need; if (!L && !R) return this.set('sit', 3); this.dir = L && (!R || this.rnd() < .5) ? -1 : 1; this.set('roll'); this.rot = 0; this.vx = this.dir * 700 * this.s; return }
+    if (what === 'fly') { const to = this.perches(world), p = to[Math.floor(this.rnd() * to.length) % to.length]; if (!p) return this.set('stand', 2); const m = Math.min(70 * this.s, (p.x1 - p.x0) / 2); this.set('jet'); this.phase = 'warm'; this.sv += 1.2; this.dest = { id: p.id, x: this.between(p.x0 + m, p.x1 - m) }; return }
     if (what === 'play') { if (world.ball) world.ball.fun = 3; return this.set('stand', .5) }
     this.set(what, { yawn: 2.6, eat: this.between(8, 16), sleep: this.between(45, 120), wave: 2.6, sit: this.between(4, 10), stand: this.between(2, 5) }[what]);
   }
@@ -79,6 +81,8 @@ export class Pet {
     return all.length ? all[Math.floor(this.rnd() * all.length) % all.length] : null;
   }
   visit(f) { const right = f.x0 >= this.on.x1 - 4, d = this.between(200, Math.min(1100, (f.x1 - f.x0) * .7)); this.set('walk'); this.goal = right ? f.x0 + d : f.x1 - d; this.dir = right ? 1 : -1; this.hurry = Math.abs(this.goal - this.x) > 900 }
+  /** places worth flying to: tops of windows and panels, and back down to a floor when he is up there */
+  perches(world) { const a = this.on; if (!a) return []; return surfaces(world).filter(p => p.id !== a.id && p.x1 - p.x0 >= 120 * this.s && (p.id.startsWith('win') || (a.id.startsWith('win') && p.id.startsWith('floor')))) }
   wave(seconds = 2.6) { if (this.on) this.set('wave', seconds) }
   /** moved to another place at once, still standing if there is floor */
   shift(x, world) { this.x = x; if (this.on) this.on = surfaces(world).find(s => x >= s.x0 && x <= s.x1 && Math.abs(s.y - this.y) < 40) || this.on }
@@ -89,7 +93,8 @@ export class Pet {
     if (f && !this.after && a.id.startsWith('floor') && (this.x > a.x1 - m || this.x < a.x0 + m)) { const r = this.x > (a.x0 + a.x1) / 2; this.set('walk'); this.goal = r ? a.x1 - this.between(150, 500) : a.x0 + this.between(150, 500); this.dir = r ? -1 : 1; return }
     if (this.after) { const a = this.after; this.after = null; return this.start(a, world) }
     const time = mood(world.hour);
-    const w = { yawn: time === 'morning' ? 16 : time === 'night' ? 9 : 0, play: world.ball && !world.ball.fun ? 10 : 0, walk: time === 'night' ? 18 : 40, sit: 16, stand: 12, eat: 14, roll: 6, climb: world.bamboo && this.on && Math.abs(this.on.y - world.bamboo.y) < 4 ? 14 : 0, sleep: this.energy < .35 || time === 'night' ? 45 : 2 };
+    const w = { fly: this.perches(world).length ? 9 : 0, yawn: time === 'morning' ? 16 : time === 'night' ? 9 : 0, play: world.ball && !world.ball.fun ? 10 : 0, walk: time === 'night' ? 18 : 40, sit: 16, stand: 12, eat: 14, roll: 6, climb: world.bamboo && this.on && Math.abs(this.on.y - world.bamboo.y) < 4 ? 14 : 0, sleep: this.energy < .35 || time === 'night' ? 45 : 2 };
+    if (world.calm) w.fly = w.yawn = w.roll = w.climb = w.play = 0;
     let k = this.rnd() * Object.values(w).reduce((a, b) => a + b); for (const n in w) if ((k -= w[n]) < 0) return this.start(n, world);
     this.start('stand', world);
   }
@@ -113,7 +118,7 @@ export class Pet {
     if (this.mode === 'eat') { if (this.nibble && !reach && Math.abs(dx) > 170 * s) { this.nibble = false; this.set('stand', 1) } else if (this.nibble) this.plan = this.t + 1; return false }
     if (!free || (this.dazed && this.mode === 'sit')) return false;
     this.seen += dt; if (this.seen < .35) return true;                                    // a moment to notice it
-    this.want = up > 330 * s ? this.want + dt : 0; if (this.want > 8.5) { this.want = 0; this.set('jet'); this.phase = 'warm'; this.sv += 1.2; return true }      // enough hopping: jetpack!
+    this.want = up > 330 * s ? this.want + dt : 0; if (this.want > 8.5 && !world.calm) { this.want = 0; this.set('jet'); this.phase = 'warm'; this.sv += 1.2; return true }      // enough hopping: jetpack!
     if (this.near > .25) { this.set('eat', 2); this.nibble = true; this.dir = dx < 0 ? -1 : 1; return true }
     const way = dx < 0 ? -1 : 1; if (this.blocked && this.blocked !== way) this.blocked = 0;
     if (Math.abs(dx) > (this.goal === 'lure' ? 30 : 80) * s && !this.blocked) { if (this.goal !== 'lure') { this.set('walk'); this.goal = 'lure' } this.dir = way; return false }
@@ -136,21 +141,21 @@ export class Pet {
   }
   /** the jetpack: warm up, fly to the bamboo, take it, come down gently. It has fuel for ten seconds. */
   rocket(dt, world, surf) {
-    const l = world.lure, s = this.s; if (this.phase === 'warm') { if (!this.on) return this.drop(); if (!l) return this.set('stand', 1); if (this.t < .9) return; this.dust(this.x, this.y, 1); this.on = null; this.phase = 'up'; this.vx = this.vy = 0; this.t = 0 }
+    const s = this.s, perch = this.dest && surf.find(p => p.id === this.dest.id && this.dest.x >= p.x0 - 20 && this.dest.x <= p.x1 + 20), l = this.dest ? perch && { x: this.dest.x, y: perch.y - 300 * s } : world.lure; if (this.phase === 'warm') { if (!this.on) return this.drop(); if (!l) return this.set('stand', 1); if (this.t < .9) return; this.dust(this.x, this.y, 1); this.on = null; this.phase = 'up'; this.vx = this.vy = 0; this.t = 0 }
     if (this.phase === 'up' && !l) this.phase = 'down';
     if (this.phase === 'up') {
       const tx = l.x, ty = l.y + 225 * s; this.dir = Math.abs(tx - this.x) > 20 ? Math.sign(tx - this.x) : this.dir;
       this.vx += clamp((tx - this.x) * 10 - this.vx * 5, -2400, 2400) * dt; this.vy += clamp((ty - this.y) * 10 - this.vy * 5, -2000, 2000) * dt; const v = Math.hypot(this.vx, this.vy), k = Math.min(1, 950 / (v || 1)); this.vx *= k; this.vy *= k;
-      if (Math.hypot(tx - this.x, ty - this.y) < 50 * s) { this.prize = true; this.happy = 1; this.phase = 'down' } else if (this.t > 10) { return this.drop(this.vx, this.vy) }
+      if (Math.hypot(tx - this.x, ty - this.y) < 50 * s) { this.prize = !this.dest; this.happy = 1; this.phase = 'down' } else if (this.t > 10) { return this.drop(this.vx, this.vy) }
     } else { this.vx *= Math.exp(-3 * dt); this.vy += ((430 * s) - this.vy) * (1 - Math.exp(-4 * dt)) }
     const y0 = this.y, m = 60 * s, L = Math.min(...world.screens.map(q => q.x)) + m, R = Math.max(...world.screens.map(q => q.x + q.w)) - m; this.x = clamp(this.x + this.vx * dt, L, R); this.y += this.vy * dt;
     this.rot += (clamp(this.vx / 1500, -.38, .38) - this.rot) * (1 - Math.exp(-7 * dt));
     if (Math.floor(this.t * 11) !== Math.floor((this.t - dt) * 11)) this.puffs.push({ x: this.x, y: this.y + 6 * s, trail: true });
     const low = Math.max(...surf.map(q => q.y)), hit = this.vy > 0 && surf.filter(q => this.x >= q.x0 - 8 && this.x <= q.x1 + 8 && y0 <= q.y + 2 && this.y >= q.y).sort((a, b) => a.y - b.y)[0] || (this.y > low && surf[0]);
-    if (hit && this.phase === 'down') { this.y = hit.y; this.on = hit; this.vx = this.vy = 0; this.sv += 1; this.dust(this.x, this.y, .6); if (this.prize) { this.set('eat', 8); this.nibble = true } else this.set('stand', 1.5) } else if (hit) { this.y = hit.y; this.vy = Math.min(0, this.vy) }
+    if (hit && this.phase === 'down') { this.y = hit.y; this.on = hit; this.vx = this.vy = 0; this.sv += 1; this.dust(this.x, this.y, .6); if (this.prize) { this.set('eat', 8); this.nibble = true } else this.set(this.dest ? 'sit' : 'stand', this.dest ? this.between(6, 14) : 1.5); this.dest = null } else if (hit && !this.dest) { this.y = hit.y; this.vy = Math.min(0, this.vy) }
   }
   /** you are nice to him while he cries */
-  comfort() { if (this.mode === 'cry' || this.mode === 'dizzy') this.set('stand', 4) }
+  comfort() { if (this.mode === 'cry' || this.mode === 'dizzy') { this.comforted = true; this.set('stand', 4) } }
   drop(vx = 0, vy = 0) { this.on = null; this.vx = vx; this.vy = vy; this.fallFrom = this.y; this.set('fall') }
 
   // ---- time ----
@@ -177,14 +182,22 @@ export class Pet {
     this.energy = clamp(this.energy + (this.mode === 'sleep' ? .012 : this.mode === 'climb' || this.mode === 'roll' ? -.006 : -.0015) * dt, 0, 1);
     if (this.mode === 'held') return this.hang(dt);
     if (this.chase(dt, world) || this.fetch(dt, world)) return;
-    if (this.mode !== 'roll' && this.mode !== 'jet' && this.mode !== 'wrestle' && this.rot) { this.rot *= Math.exp(-9 * dt); if (Math.abs(this.rot) < .002) this.rot = 0 }
+    if (this.mode !== 'roll' && this.mode !== 'jet' && this.mode !== 'wrestle' && this.mode !== 'sneak' && this.rot) { this.rot *= Math.exp(-9 * dt); if (Math.abs(this.rot) < .002) this.rot = 0 }
     switch (this.mode) {
       case 'fall': return this.fly(dt, world, surf);
       case 'jet': return this.rocket(dt, world, surf);
       case 'dizzy': if (this.t > this.plan) this.set('cry', 7); return;
       case 'wrestle': {
-        this.rot = Math.sin(this.t * 8) * .3 * this.dir; if (Math.floor(this.t * 2.5) !== Math.floor((this.t - dt) * 2.5)) { this.sv += 1.3; this.dust(this.x + this.dir * 40 * s, this.y, .25) }
-        if (this.t > this.plan) { this.rot = 0; this.happy = 1; this.set('sit', 3) } return;
+        if (Math.floor(this.t * 4) !== Math.floor((this.t - dt) * 4)) { this.sv += 1.6; this.dust(this.x, this.y, .5) }   // Duo throws him about
+        if (this.t > this.plan) { this.rot = 0; this.set('sit', 3) } return;
+      }
+      case 'sneak': {                                             // peeks round the corner twice, then tiptoes in
+        const d = this.dir;
+        if (this.t < 3.2) { const peek = Math.sqrt(Math.max(0, Math.sin(this.t * Math.PI / .8))) * (Math.floor(this.t / .8) % 2 ? 0 : 1); this.x = this.edge - d * s * (140 - 148 * peek); this.rot = d * .24 * peek; return }
+        this.creeping = true; this.rot = 0; this.x += d * 55 * s * dt; this.ph = (this.ph + 55 * dt / this.build.walk) % 1; this.lift = Math.abs(Math.sin(this.t * 6)) * 9 * s;
+        const on = surf.find(f => f.id.startsWith('floor') && this.x >= f.x0 && this.x <= f.x1 && Math.abs(f.y - this.y) < 40); if (on && on.id !== this.on.id) { this.on = on; this.y = on.y }
+        if ((this.x - this.edge) * d > 230 * s) { const goal = this.goal; this.set('walk'); this.goal = (goal - this.x) * d > 0 ? goal : this.x + d * 60 * s; this.sv += .8 }
+        return;
       }
       case 'walk': {
         if (this.goal === 'bamboo') { const b = world.bamboo; if (!b) return this.set('stand', 1); const tx = b.x - this.dir * this.build.pole * s; if ((tx - this.x) * this.dir <= 1) return this.hug(b) }
@@ -242,7 +255,9 @@ export class Pet {
   move(dx, world, surf) {
     this.x += dx; const o = this.on; if (!o || (this.x >= o.x0 && this.x <= o.x1)) return;
     const near = surf.find(s => s !== o && this.x >= s.x0 && this.x <= s.x1 && Math.abs(s.y - o.y) < 40);
-    if (near) { this.on = near; this.y = near.y; return }
+    if (near) {
+      if (this.mode === 'walk' && typeof this.goal === 'number' && !this.meet && o.id.startsWith('floor') && near.id.startsWith('floor')) { const goal = this.goal, edge = dx > 0 ? o.x1 : o.x0; this.x = edge - Math.sign(dx) * 140 * this.s; this.set('sneak'); this.goal = goal; this.edge = edge; return }
+      this.on = near; this.y = near.y; return }
     const below = surf.some(s => this.x >= s.x0 && this.x <= s.x1 && s.y > o.y);
     if (below) return this.drop(Math.sign(dx) * Math.max(110, Math.abs(this.vx)), -240);
     this.x = clamp(this.x, o.x0, o.x1); if (this.mode === 'roll') this.vx *= -1; else { this.blocked = Math.sign(dx); this.set('stand', 1) }
